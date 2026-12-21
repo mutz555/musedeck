@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MuseDeck — Eksplorasi Tema</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ============ halaman presentasi ============ */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #14151a;
+    color: #e8e6e1;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 28px 24px 64px;
+  }
+  .page-head { max-width: 1180px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; justify-content: space-between; }
+  .page-head h1 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 26px; letter-spacing: -0.01em; }
+  .page-head p { margin: 6px 0 0; color: #9a9ca3; font-size: 13.5px; max-width: 560px; line-height: 1.5; }
+  .tabs { display: flex; gap: 6px; background: #1c1e24; padding: 4px; border-radius: 10px; border: 1px solid #2a2d35; }
+  .tabs button {
+    appearance: none; border: 0; background: transparent; color: #a6a8b0;
+    font: 600 13px/1 "Plus Jakarta Sans", system-ui, sans-serif; padding: 10px 14px; border-radius: 7px; cursor: pointer;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .tabs button:hover { color: #e8e6e1; }
+  .tabs button.active { background: #2b2f38; color: #fff; }
+
+  .panels { max-width: 1180px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin: 6px 0 18px; }
+  .panel-head h2 { margin: 0; font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 21px; }
+  .panel-head span { color: #9a9ca3; font-size: 13px; }
+
+  .phones { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .phone-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .phone-label { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: #8d9099; padding-left: 6px; }
+  .phone {
+    width: 390px; height: 844px; border-radius: 36px; overflow: hidden; position: relative;
+    box-shadow: 0 0 0 1px #2a2d35, 0 24px 60px rgba(0,0,0,0.5);
+    display: flex; flex-direction: column;
+  }
+  .spec { max-width: 1180px; margin: 26px auto 0; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding: 14px 18px; border: 1px solid #2a2d35; border-radius: 12px; background: #1a1c22; }
+  .spec .chips { display: flex; gap: 8px; }
+  .spec .chip { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+  .spec .note { font-size: 12.5px; color: #9a9ca3; line-height: 1.5; }
+  .spec .note b { color: #d9d7d2; font-weight: 600; }
+
+  /* ============ layar app (shared struktur) ============ */
+  .screen { flex: 1; display: flex; flex-direction: column; overflow: hidden; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+  .sbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px 4px; font-size: 12px; font-weight: 600; }
+  .sbar .right { display: flex; gap: 5px; align-items: center; }
+  .appbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand .mark { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; letter-spacing: 0.02em; }
+  .brand .word { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .icon-btn { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  .search { margin: 0 18px 10px; display: flex; align-items: center; gap: 9px; padding: 0 13px; height: 42px; border-radius: 11px; font-size: 13.5px; }
+  .search svg { width: 17px; height: 17px; flex: none; }
+
+  .list { flex: 1; overflow: hidden; padding: 2px 0 0; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 18px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 62px; right: 18px; height: 1px; }
+  .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
+  .row-main { flex: 1; min-width: 0; }
+  .row-top { display: flex; align-items: center; gap: 7px; }
+  .name { font-size: 14.5px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
+  .tag { font-size: 10.5px; font-weight: 600; padding: 2px 6px; border-radius: 5px; line-height: 1.3; letter-spacing: 0.01em; }
+  .row-sub { font-size: 11.5px; margin-top: 2px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .quota { width: 86px; flex: none; text-align: right; }
+  .qbar { height: 5px; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .qbar i { display: block; height: 100%; border-radius: 3px; }
+  .qpct { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .qmeta { font-size: 10.5px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .tabbar { display: flex; align-items: stretch; padding: 6px 10px 16px; border-top: 1px solid; }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 4px; font-size: 11px; font-weight: 600; }
+  .tab svg { width: 21px; height: 21px; }
+
+  /* chat */
+  .chat-head { display: flex; align-items: center; gap: 11px; padding: 8px 14px 12px 10px; border-bottom: 1px solid; }
+  .chat-head .av { width: 34px; height: 34px; font-size: 13px; }
+  .chat-name { flex: 1; min-width: 0; }
+  .chat-name .n { font-size: 15px; font-weight: 600; }
+  .chat-name .s { font-size: 11.5px; margin-top: 1px; }
+  .msgs { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; overflow: hidden; }
+  .day { align-self: center; font-size: 11px; padding: 3px 10px; border-radius: 6px; margin-bottom: 2px; }
+  .m { max-width: 78%; padding: 10px 13px; font-size: 13.5px; line-height: 1.48; border-radius: 14px; }
+  .m.them { align-self: flex-start; border-bottom-left-radius: 5px; }
+  .m.me { align-self: flex-end; border-bottom-right-radius: 5px; }
+  .m .t { display: block; font-size: 10.5px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .composer { display: flex; align-items: center; gap: 8px; padding: 10px 12px 18px; }
+  .composer .box { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 13px; height: 44px; border-radius: 13px; font-size: 13.5px; }
+  .composer .box span { flex: 1; }
+  .composer .send { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; }
+  .composer .send svg { width: 18px; height: 18px; }
+  .composer > .clip { width: 40px; height: 44px; display: grid; place-items: center; }
+  .composer > .clip svg { width: 20px; height: 20px; }
+
+  /* ============ TEMA A — PORCELAIN & INK ============ */
+  .theme-a {
+    --bg: #f3ede1; --surface: #fbf8f1; --ink: #1e1a15; --sub: #6b6155; --muted: #94897a;
+    --line: #e2d9c8; --line-soft: #ebe3d4; --accent: #c1442e; --accent-ink: #fff8f0;
+    --ok: #3f6b4f; --warn: #a86a1c; --bad: #b23a2a;
+    background: var(--bg); color: var(--ink);
+  }
+  .theme-a .sbar { color: var(--ink); }
+  .theme-a .brand .mark { background: var(--ink); color: #f3ede1; font-family: "Fraunces", Georgia, serif; font-weight: 600; }
+  .theme-a .brand .word { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 20px; }
+  .theme-a .icon-btn { color: var(--ink); }
+  .theme-a .search { background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .theme-a .row + .row::before { background: var(--line-soft); }
+  .theme-a .av { background: #e9dfcc; color: var(--ink); font-family: "Fraunces", Georgia, serif; font-size: 15px; }
+  .theme-a .tag { background: var(--ink); color: #f3ede1; }
+  .theme-a .tag.ghost { background: transparent; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+  .theme-a .row-sub { color: var(--sub); }
+  .theme-a .qpct { color: var(--ink); }
+  .theme-a .qmeta { color: var(--muted); }
+  .theme-a .qbar { background: #e7dcc8; }
+  .theme-a .qbar i { background: var(--ink); }
+  .theme-a .qbar i.warn { background: var(--warn); }
+  .theme-a .qbar i.bad { background: var(--bad); }
+  .theme-a .tabbar { border-color: var(--line); background: var(--surface); }
+  .theme-a .tab { color: var(--muted); }
+  .theme-a .tab.active { color: var(--accent); }
+  .theme-a .chat-head { border-color: var(--line-soft); }
+  .theme-a .chat-name .s { color: var(--sub); }
+  .theme-a .day { background: #e9dfcc; color: var(--sub); }
+  .theme-a .m.them { background: var(--surface); border: 1px solid var(--line); }
+  .theme-a .m.me { background: var(--ink); color: #f6f0e4; }
+  .theme-a .m .t { opacity: 0.55; }
+  .theme-a .composer { background: var(--surface); border-top: 1px solid var(--line); }
+  .theme-a .composer .box { background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+  .theme-a .composer .send { background: var(--accent); color: var(--accent-ink); }
+  .theme-a .composer > .clip { color: var(--sub); }
+
+  /* ============ TEMA B — MIDNIGHT MUSE ============ */
+  .theme-b {
+    --bg: #0e1013; --surface: #16191e; --surface-2: #1b1f25; --ink: #eceae4; --sub: #a0a2a9; --muted: #6f727a;
+    --line: #262a31; --line-soft: #1f2329; --accent: #e9a23b; --accent-ink: #17130c;
+    --ok: #5fae7f; --warn: #e9a23b; --bad: #e0604f;
+    background: var(--bg); color: var(--ink);
+  }
+  .theme-b .sbar { color: var(--ink); }
+  .theme-b .brand .mark { background: var(--accent); color: var(--accent-ink); border-radius: 8px; }
+  .theme-b .brand .word { letter-spacing: 0.0em; font-weight: 700; }
+  .theme-b .icon-btn { color: var(--ink); }
+  .theme-b .search { background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .theme-b .row + .row::before { background: var(--line-soft); }
+  .theme-b .av { background: var(--surface-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
+  .theme-b .tag { background: var(--accent); color: var(--accent-ink); }
+  .theme-b .tag.ghost { background: transparent; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+  .theme-b .row-sub { color: var(--sub); }
+  .theme-b .qpct { color: var(--ink); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; }
+  .theme-b .qmeta { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; }
+  .theme-b .qbar { background: #22262d; }
+  .theme-b .qbar i { background: var(--accent); }
+  .theme-b .qbar i.warn { background: #c98a34; }
+  .theme-b .qbar i.bad { background: var(--bad); }
+  .theme-b .tabbar { border-color: var(--line); background: var(--surface); }
+  .theme-b .tab { color: var(--muted); }
+  .theme-b .tab.active { color: var(--accent); }
+  .theme-b .chat-head { border-color: var(--line-soft); background: var(--surface); }
+  .theme-b .chat-name .s { color: var(--sub); }
+  .theme-b .day { background: var(--surface-2); color: var(--sub); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10.5px; }
+  .theme-b .m.them { background: var(--surface); border: 1px solid var(--line); }
+  .theme-b .m.me { background: var(--accent); color: var(--accent-ink); }
+  .theme-b .m .t { opacity: 0.55; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; }
+  .theme-b .composer { background: var(--surface); border-top: 1px solid var(--line); }
+  .theme-b .composer .box { background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+  .theme-b .composer .send { background: var(--accent); color: var(--accent-ink); }
+  .theme-b .composer > .clip { color: var(--sub); }
+
+  /* ============ TEMA C — PAPER SAGE ============ */
+  .theme-c {
+    --bg: #f0f2ea; --surface: #fafaf5; --ink: #1f2a22; --sub: #5f7066; --muted: #8a988f;
+    --line: #dfe3d5; --line-soft: #e8ebdf; --accent: #55795e; --accent-ink: #f6f8f2;
+    --ok: #4f7d5b; --warn: #a3772f; --bad: #b04f3f;
+    background: var(--bg); color: var(--ink);
+  }
+  .theme-c .sbar { color: var(--ink); }
+  .theme-c .brand .mark { background: #dde7d8; color: #2c4534; border-radius: 10px; }
+  .theme-c .brand .word { letter-spacing: -0.01em; }
+  .theme-c .icon-btn { color: var(--ink); }
+  .theme-c .search { background: var(--surface); border: 1px solid var(--line); color: var(--muted); border-radius: 13px; }
+  .theme-c .row + .row::before { background: var(--line-soft); }
+  .theme-c .av { background: #e2ead9; color: #2f4a37; }
+  .theme-c .tag { background: #dfe9da; color: #2f4a37; }
+  .theme-c .tag.ghost { background: transparent; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); }
+  .theme-c .row-sub { color: var(--sub); }
+  .theme-c .qpct { color: var(--ink); }
+  .theme-c .qmeta { color: var(--muted); }
+  .theme-c .qbar { background: #e3e8d8; }
+  .theme-c .qbar i { background: var(--accent); }
+  .theme-c .qbar i.warn { background: var(--warn); }
+  .theme-c .qbar i.bad { background: var(--bad); }
+  .theme-c .tabbar { border-color: var(--line); background: var(--surface); }
+  .theme-c .tab { color: var(--muted); }
+  .theme-c .tab.active { color: var(--accent); }
+  .theme-c .chat-head { border-color: var(--line-soft); }
+  .theme-c .chat-name .s { color: var(--sub); }
+  .theme-c .day { background: #e3ead9; color: var(--sub); }
+  .theme-c .m.them { background: var(--surface); border: 1px solid var(--line); }
+  .theme-c .m.me { background: var(--accent); color: var(--accent-ink); }
+  .theme-c .m .t { opacity: 0.55; }
+  .theme-c .composer { background: var(--surface); border-top: 1px solid var(--line); }
+  .theme-c .composer .box { background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 15px; }
+  .theme-c .composer .send { background: var(--accent); color: var(--accent-ink); border-radius: 11px; }
+  .theme-c .composer > .clip { color: var(--sub); }
+  .theme-c .phone, .theme-c { }
+  .theme-c .m.them { border-radius: 16px; border-bottom-left-radius: 6px; }
+  .theme-c .m.me { border-radius: 16px; border-bottom-right-radius: 6px; }
+  .theme-c .av { border-radius: 42%; }
+
+  /* ---- sentuhan: filter chips, header list, quick actions ---- */
+  .filters { display: flex; gap: 7px; padding: 2px 18px 12px; overflow: hidden; }
+  .fchip { font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 8px; white-space: nowrap; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+  .fchip.on { color: var(--chip-on-ink); background: var(--chip-on-bg); }
+  .fchip:not(.on) { color: var(--chip-off-ink); background: var(--chip-off-bg); }
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 18px 8px; }
+  .list-head .t { font-size: 13px; font-weight: 600; }
+  .list-head .s { font-size: 11px; }
+  .quick { display: flex; gap: 7px; padding: 0 14px 10px; overflow: hidden; }
+  .qchip { font-size: 12px; font-weight: 600; padding: 7px 12px; border-radius: 9px; white-space: nowrap; }
+  .theme-a .fchip.on { color: #f6f0e4; background: var(--ink); }
+  .theme-a .fchip:not(.on) { color: var(--sub); background: #e9dfcc; }
+  .theme-a .list-head .s { color: var(--muted); }
+  .theme-a .qchip { color: var(--ink); background: #e9dfcc; }
+  .theme-b .fchip.on { color: var(--accent-ink); background: var(--accent); }
+  .theme-b .fchip:not(.on) { color: var(--sub); background: var(--surface-2); }
+  .theme-b .list-head .s { color: var(--muted); }
+  .theme-b .qchip { color: var(--sub); background: var(--surface-2); }
+  .theme-c .fchip.on { color: var(--accent-ink); background: var(--accent); }
+  .theme-c .fchip:not(.on) { color: var(--sub); background: #e3ead9; }
+  .theme-c .list-head .s { color: var(--muted); }
+  .theme-c .qchip { color: var(--accent); background: #e3ead9; }
+  .theme-a .list .row:first-child .av { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .theme-b .list .row:first-child .av { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .theme-c .list .row:first-child .av { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+  @media (max-width: 900px) {
+    body { padding: 18px 12px 48px; }
+    .phone { transform: scale(0.86); transform-origin: top left; margin-right: -52px; margin-bottom: -110px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div>
+    <h1>MuseDeck — eksplorasi tema</h1>
+    <p>Mockup 3 arah visual untuk layar daftar akun &amp; chat. Data akun asli (8 akun, kuota mingguan terpakai, token permanen). Pilih satu arah, lalu aku kunci token CSS-nya ke app.</p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Pilih tema">
+    <button class="active" data-panel="a" role="tab">A · Porcelain &amp; Ink</button>
+    <button data-panel="b" role="tab">B · Midnight Muse</button>
+    <button data-panel="c" role="tab">C · Paper Sage</button>
+  </div>
+</div>
+
+<div class="panels">
+
+  <!-- ================= TEMA A ================= -->
+  <section class="panel active" data-panel="a">
+    <div class="panel-head">
+      <h2>A · Porcelain &amp; Ink</h2>
+      <span>Kertas gading hangat, tinta gelap, satu aksen vermilion. Editorial, tenang, jauh dari biru-ungu "AI".</span>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone-label">DAFTAR AKUN</div>
+        <div class="phone theme-a">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="appbar">
+              <div class="brand"><div class="mark">M</div><div class="word">MuseDeck</div></div>
+              <div style="display:flex;gap:2px">
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+              </div>
+            </div>
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <span>Cari akun</span>
+            </div>
+            <div class="list">
+              <div class="row">
+                <div class="av">A</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun A</span><span class="tag">Utama</span></div>
+                  <div class="row-sub">Reset 3 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">90%</div><div class="qbar"><i class="bad" style="width:90%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">B</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun B</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">46%</div><div class="qbar"><i style="width:46%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">C</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun C</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">43%</div><div class="qbar"><i style="width:43%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">D</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun D</span></div>
+                  <div class="row-sub">Reset 6 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">18%</div><div class="qbar"><i style="width:18%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">E</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun E</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">17%</div><div class="qbar"><i style="width:17%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">F</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun F</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">6%</div><div class="qbar"><i style="width:6%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">G</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun G</span></div>
+                  <div class="row-sub">Belum tersinkron</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+              <div class="row">
+                <div class="av">V</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Bot VPS</span><span class="tag ghost">VPS</span></div>
+                  <div class="row-sub">Bot Discord · tidak di perangkat ini</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+            </div>
+            <div class="tabbar">
+              <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>Pesan</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.2.1 3.9 1.4 4.5 3.6"/></svg>Kontak</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></svg>Saya</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone-label">LAYAR CHAT — AKUN A</div>
+        <div class="phone theme-a">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="chat-head">
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></div>
+              <div class="av">A</div>
+              <div class="chat-name"><div class="n">Akun A</div><div class="s">Utama · kuota 90% terpakai</div></div>
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></div>
+            </div>
+            <div class="msgs">
+              <div class="day">Hari ini</div>
+              <div class="m them">Halo Mas. Tadi aku sudah baca konteks Discord-nya. Ada yang mau dibahas?<span class="t">03.04</span></div>
+              <div class="m me">Nanti besok reset, habis itu kita lanjut kerjaan berikutnya ya<span class="t">03.06</span></div>
+              <div class="m them">Siap. Aku catat: setelah reset besok, prioritas tugas utama dulu, baru tugas pendukung.<span class="t">03.06</span></div>
+              <div class="m me">Oke, jangan lupa yang tadi malam<span class="t">03.07</span></div>
+            </div>
+            <div class="composer">
+              <div class="clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></div>
+              <div class="box"><span>Tulis pesan…</span><div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spec">
+      <div class="chips"><span class="chip" style="background:#f3ede1"></span><span class="chip" style="background:#1e1a15"></span><span class="chip" style="background:#c1442e"></span><span class="chip" style="background:#6b6155"></span></div>
+      <div class="note"><b>Fraunces</b> (judul) + <b>Plus Jakarta Sans</b> (isi) · radius 10–12 · hairline divider · aksen vermilion hanya untuk aksi &amp; tab aktif</div>
+    </div>
+  </section>
+
+  <!-- ================= TEMA B ================= -->
+  <section class="panel" data-panel="b">
+    <div class="panel-head">
+      <h2>B · Midnight Muse</h2>
+      <span>Obsidian murni, amber hangat, angka monospace. Flat dengan garis 1px — premium tanpa glow.</span>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone-label">DAFTAR AKUN</div>
+        <div class="phone theme-b">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="appbar">
+              <div class="brand"><div class="mark">M</div><div class="word">MuseDeck</div></div>
+              <div style="display:flex;gap:2px">
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+              </div>
+            </div>
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <span>Cari akun</span>
+            </div>
+            <div class="list">
+              <div class="row">
+                <div class="av">A</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun A</span><span class="tag">Utama</span></div>
+                  <div class="row-sub">Reset 3 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">90%</div><div class="qbar"><i class="bad" style="width:90%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">B</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun B</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">46%</div><div class="qbar"><i style="width:46%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">C</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun C</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">43%</div><div class="qbar"><i style="width:43%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">D</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun D</span></div>
+                  <div class="row-sub">Reset 6 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">18%</div><div class="qbar"><i style="width:18%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">E</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun E</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">17%</div><div class="qbar"><i style="width:17%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">F</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun F</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">6%</div><div class="qbar"><i style="width:6%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">G</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun G</span></div>
+                  <div class="row-sub">Belum tersinkron</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+              <div class="row">
+                <div class="av">V</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Bot VPS</span><span class="tag ghost">VPS</span></div>
+                  <div class="row-sub">Bot Discord · tidak di perangkat ini</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+            </div>
+            <div class="tabbar">
+              <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>Pesan</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.2.1 3.9 1.4 4.5 3.6"/></svg>Kontak</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></svg>Saya</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone-label">LAYAR CHAT — AKUN A</div>
+        <div class="phone theme-b">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="chat-head">
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></div>
+              <div class="av">A</div>
+              <div class="chat-name"><div class="n">Akun A</div><div class="s">Utama · kuota 90% terpakai</div></div>
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></div>
+            </div>
+            <div class="msgs">
+              <div class="day">HARI INI</div>
+              <div class="m them">Halo Mas. Tadi aku sudah baca konteks Discord-nya. Ada yang mau dibahas?<span class="t">03.04</span></div>
+              <div class="m me">Nanti besok reset, habis itu kita lanjut kerjaan berikutnya ya<span class="t">03.06</span></div>
+              <div class="m them">Siap. Aku catat: setelah reset besok, prioritas tugas utama dulu, baru tugas pendukung.<span class="t">03.06</span></div>
+              <div class="m me">Oke, jangan lupa yang tadi malam<span class="t">03.07</span></div>
+            </div>
+            <div class="composer">
+              <div class="clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></div>
+              <div class="box"><span>Tulis pesan…</span><div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spec">
+      <div class="chips"><span class="chip" style="background:#0e1013"></span><span class="chip" style="background:#16191e"></span><span class="chip" style="background:#e9a23b"></span><span class="chip" style="background:#eceae4"></span></div>
+      <div class="note"><b>Plus Jakarta Sans</b> + <b>JetBrains Mono</b> untuk angka · radius 14 · garis 1px, tanpa glow · amber = aksen &amp; tombol kirim</div>
+    </div>
+  </section>
+
+  <!-- ================= TEMA C ================= -->
+  <section class="panel" data-panel="c">
+    <div class="panel-head">
+      <h2>C · Paper Sage</h2>
+      <span>Krem lembut + sage green, bentuk lebih membulat, hangat dan kalem.</span>
+    </div>
+    <div class="phones">
+      <div class="phone-wrap">
+        <div class="phone-label">DAFTAR AKUN</div>
+        <div class="phone theme-c">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="appbar">
+              <div class="brand"><div class="mark">M</div><div class="word">MuseDeck</div></div>
+              <div style="display:flex;gap:2px">
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg></div>
+                <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+              </div>
+            </div>
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+              <span>Cari akun</span>
+            </div>
+            <div class="list">
+              <div class="row">
+                <div class="av">A</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun A</span><span class="tag">Utama</span></div>
+                  <div class="row-sub">Reset 3 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">90%</div><div class="qbar"><i class="bad" style="width:90%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">B</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun B</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">46%</div><div class="qbar"><i style="width:46%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">C</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun C</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">43%</div><div class="qbar"><i style="width:43%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">D</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun D</span></div>
+                  <div class="row-sub">Reset 6 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">18%</div><div class="qbar"><i style="width:18%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">E</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun E</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">17%</div><div class="qbar"><i style="width:17%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">F</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun F</span></div>
+                  <div class="row-sub">Reset 5 hari lagi · kuota permanen</div>
+                </div>
+                <div class="quota"><div class="qpct">6%</div><div class="qbar"><i style="width:6%"></i></div><div class="qmeta">terpakai</div></div>
+              </div>
+              <div class="row">
+                <div class="av">G</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Akun G</span></div>
+                  <div class="row-sub">Belum tersinkron</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+              <div class="row">
+                <div class="av">V</div>
+                <div class="row-main">
+                  <div class="row-top"><span class="name">Bot VPS</span><span class="tag ghost">VPS</span></div>
+                  <div class="row-sub">Bot Discord · tidak di perangkat ini</div>
+                </div>
+                <div class="quota"><div class="qpct">—</div><div class="qbar"><i style="width:0%"></i></div><div class="qmeta">—</div></div>
+              </div>
+            </div>
+            <div class="tabbar">
+              <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>Pesan</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.2.1 3.9 1.4 4.5 3.6"/></svg>Kontak</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></svg>Saya</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone-label">LAYAR CHAT — AKUN A</div>
+        <div class="phone theme-c">
+          <div class="screen">
+            <div class="sbar"><span>03.12</span><span class="right">5G · 84%</span></div>
+            <div class="chat-head">
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></div>
+              <div class="av">A</div>
+              <div class="chat-name"><div class="n">Akun A</div><div class="s">Utama · kuota 90% terpakai</div></div>
+              <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></div>
+            </div>
+            <div class="msgs">
+              <div class="day">Hari ini</div>
+              <div class="m them">Halo Mas. Tadi aku sudah baca konteks Discord-nya. Ada yang mau dibahas?<span class="t">03.04</span></div>
+              <div class="m me">Nanti besok reset, habis itu kita lanjut kerjaan berikutnya ya<span class="t">03.06</span></div>
+              <div class="m them">Siap. Aku catat: setelah reset besok, prioritas tugas utama dulu, baru tugas pendukung.<span class="t">03.06</span></div>
+              <div class="m me">Oke, jangan lupa yang tadi malam<span class="t">03.07</span></div>
+            </div>
+            <div class="composer">
+              <div class="clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9-9a3.4 3.4 0 0 1 4.8 4.8l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></div>
+              <div class="box"><span>Tulis pesan…</span><div class="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spec">
+      <div class="chips"><span class="chip" style="background:#f0f2ea"></span><span class="chip" style="background:#fafaf5"></span><span class="chip" style="background:#55795e"></span><span class="chip" style="background:#1f2a22"></span></div>
+      <div class="note"><b>Plus Jakarta Sans</b> · radius 14–16 · avatar lembut · sage untuk aksi &amp; tab aktif</div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tabs button');
+  const panels = document.querySelectorAll('.panel');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tabs.forEach((b) => b.classList.toggle('active', b === btn));
+      panels.forEach((p) => p.classList.toggle('active', p.dataset.panel === btn.dataset.panel));
+    });
+  });
+
+  // sisipkan filter chips + header list di tiap layar daftar akun
+  const FILTER = ['Semua', 'Utama', 'Hampir batas', 'VPS'];
+  document.querySelectorAll('.list').forEach((list) => {
+    const head = document.createElement('div');
+    head.className = 'list-head';
+    head.innerHTML = '<span class="t">8 akun</span><span class="s">Sinkron 2 menit lalu</span>';
+    const filters = document.createElement('div');
+    filters.className = 'filters';
+    filters.innerHTML = FILTER.map((f, i) =>
+      `<span class="fchip${i === 0 ? ' on' : ''}">${f}</span>`).join('');
+    filters.querySelectorAll('.fchip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        filters.querySelectorAll('.fchip').forEach((c) => c.classList.remove('on'));
+        chip.classList.add('on');
+      });
+    });
+    list.parentElement.insertBefore(filters, list);
+    list.parentElement.insertBefore(head, list);
+  });
+
+  // sisipkan quick actions di tiap layar chat
+  const QUICK = ['Cari kupon', 'Buat ringkasan', 'Kirim ke Discord'];
+  document.querySelectorAll('.msgs').forEach((msgs) => {
+    const quick = document.createElement('div');
+    quick.className = 'quick';
+    quick.innerHTML = QUICK.map((q) => `<span class="qchip">${q}</span>`).join('');
+    msgs.parentElement.insertBefore(quick, msgs.nextSibling);
+  });
+</script>
+</body>
+</html>
