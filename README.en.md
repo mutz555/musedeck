@@ -1,125 +1,75 @@
-# Multi-Agent Account Manager (Diehao)
-
-[简体中文](README.md) | **English**
-
-[![Website](https://img.shields.io/badge/Website-diehao.ldjx7.qzz.io-1556e8?style=flat-square)](https://diehao.ldjx7.qzz.io)
-[![Guide](https://img.shields.io/badge/Guide-Visual%20Handbook-0ea5e9?style=flat-square)](https://diehao.ldjx7.qzz.io/guide)
-[![Release](https://img.shields.io/github/v/release/ldjx7/multi-agent-account-manager?style=flat-square&label=Release)](https://github.com/ldjx7/multi-agent-account-manager/releases)
-[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-2ea44f?style=flat-square)](#download--installation)
-[![X](https://img.shields.io/badge/X-@ldjx__7-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/ldjx_7)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](LICENSE)
-[![LINUX DO](https://img.shields.io/badge/Community-LINUX%20DO-0064e0?style=flat-square)](https://linux.do/)
-
-> **Website**: [diehao.ldjx7.qzz.io](https://diehao.ldjx7.qzz.io) | **Visual Guide**: [diehao.ldjx7.qzz.io/guide](https://diehao.ldjx7.qzz.io/guide) | **Telegram**: [Join](https://t.me/+MvesIGdQFGxiODk9) | **QQ Group 3**: **`1138663613`**
-
-[Quick Start](#3-minute-quick-start) · [Features](#key-features) · [Screenshots](#screenshots) · [Download](#download--installation) · [Development](#local-development)
-
-<!-- SPONSORS:START -->
-<!-- SPONSORS:END -->
-
-## Join the Community
-
-<table>
-  <tr>
-    <td align="center"><img src="public/community-qr-2.jpg" alt="QQ Group 3 QR Code" width="170" /><br/><sub><b>QQ Group 3</b><br/><code>1138663613</code></sub></td>
-    <td align="center"><img src="public/community-wechat-qr-2.jpg" alt="WeChat Group 3 QR Code" width="170" /><br/><sub><b>WeChat Group 3</b><br/>Scan to join</sub></td>
-    <td align="center"><img src="public/community-qr.jpg" alt="Author QQ QR Code" width="170" /><br/><sub><b>Author QQ</b><br/><code>550964438</code></sub></td>
-    <td align="center"><img src="public/community-wechat-qr.jpg" alt="Author WeChat QR Code" width="170" /><br/><sub><b>Author WeChat</b><br/>Personal contact</sub></td>
-  </tr>
-</table>
-
-> Bug reports, feature requests & workflows | [Telegram](https://t.me/+MvesIGdQFGxiODk9) · [X (`@ldjx_7`)](https://x.com/ldjx_7)
-
-## Token Sponsor
-
-If Diehao saves you time, feel free to sponsor a few AI tokens ☕ (free & open source, completely optional!).
-
-<p>
-  <img src="public/sponsor-wechat.jpg" alt="WeChat Pay QR Code" width="170" />
-  <img src="public/sponsor-alipay.jpg" alt="Alipay QR Code" width="170" />
-  <img src="public/sponsor-binance.png" alt="Binance Pay QR Code" width="170" />
+<p align="center">
+  <img src="design/icon/musedeck-icon-1024.png" width="96" alt="MuseDeck icon" />
 </p>
 
----
+<h1 align="center">MuseDeck</h1>
 
-**Diehao** is a cross-platform AI multi-account workbench built with Tauri 2 (macOS / Windows / Android / iOS). Keep multiple accounts strictly isolated in one app, orchestrate group chats, bind per-account IPs, and sync across desktop and mobile.
-
-## 3-Minute Quick Start
-
-1. **Install & launch**: Download from [Releases](https://github.com/ldjx7/multi-agent-account-manager/releases). On macOS, drag to `/Applications` and run `xattr -rd com.apple.quarantine /Applications/叠号.app` if blocked; on Windows, click **More info → Run anyway**.
-2. **Add your first account**: Pick a platform on the left → click **+ Add** to sign in. If Google sign-in is blocked, export cookies from Chrome and paste them in.
-3. **Explore as needed**: Use **Proxy Pool** for separate exit IPs, **QR Sync** for mobile, or **Group Chat** to coordinate multiple AIs.
-
-> Step-by-step illustrated walkthroughs live at **[diehao.ldjx7.qzz.io/guide](https://diehao.ldjx7.qzz.io/guide)**.
-
-## Supported Platforms
-
-| Platform | Highlights |
-| --- | --- |
-| **Muse · Meta** | Native isolation, direct Noise/Protobuf protocol, rich media & quota sync |
-| **Hark** | Native isolation, direct protocol, browser OAuth, daily/monthly quota sync |
-| **Cue · Manus** | Streaming protocol, multi-roles (official cloud Agents + isolated local personas), credit sync |
-| **Xiaodou · Doubao** | Direct protocol via SMS code, QR scan, or Cookie |
-| **ChatGPT · Dot** | Official OAuth login, native protocol, 5h / weekly / Credits quotas |
-| **Gemini · Google** | Cookie import supported |
-| **Custom Sites / API / CLI** | Presets for ChatGPT, Claude, Gemini, DeepSeek, Kimi & Grok, plus any web app or OpenAI-compatible API |
-
-## Key Features
-
-- **Account Isolation & Live Quotas**: OS-native isolated containers (`v0.8+` SQLite storage), compact quota tracking (2s hover details on desktop), and one-click lightweight ↔ WebView switching.
-- **Multi-AI Group Chat & Media**: **Parallel / Review / A2A Relay / Commander** modes, `@channel` auto-switching, chunked drag-and-drop video upload (500MB), PDF / DOCX / XLSX text extraction, inline PDF preview, and cross-platform video downloads (saved to Photos on mobile).
-- **Creative Studio / Infinite Canvas (Pro)**: Multi-reference image-to-video, custom durations (up to 30s+), and AI-driven canvas workflow creation directly from direct/group chats.
-- **One-Click Broadcast (Desktop & Mobile)**: Dedicated **Broadcast** tab in Settings (direct entry in Mobile "Me" tab) that hides unlogged channels and concurrently sends a preset or custom prompt to all logged-in accounts in selected channels.
-- **4-Platform Proxy Pool (sing-box)**: Built into macOS, Windows, iOS, and Android with subscription import, target-platform probes (Muse / Hark / Cue) with warm-connection RTT, bypass-TUN, Resin IP rotation, 2-hop pre-proxy, and Clash Verge support.
-- **Zero-Knowledge Encrypted Sync**: One-time LAN QR transfer, optional Cloudflare relay, Docker / CF Workers WebSocket realtime sync, WebDAV, and `.maam` snapshots with full Meta subdomain cookie sync (add-only merge).
-- **Local MCP Server & Computer Use**: Built-in `127.0.0.1` Bearer-authenticated MCP server (never exposes cookies) letting external agents list/call accounts and studio workflows; 10 desktop tools, tiered approvals, `Cmd/Ctrl+Shift+Esc` kill switch, and E2EE mobile remote control.
-- **Companion, IM & Cross-Platform Polish**: Auto-updating Chrome/Edge sidebar extension, WeChat iLink / QQ Bot bridges, shared Markdown notebook, dark theme + Liquid Glass UI across all 4 platforms, built-in free translation, Android 16KB page alignment, and Simplified Chinese iOS prompts.
-
-## Screenshots
+<p align="center"><strong>Multi-account Muse.ai for Android &amp; Windows</strong><br />
+Midnight Muse &amp; Porcelain &amp; Ink themes · Indonesian-first</p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-v05-overview.png" alt="Desktop Overview" width="90%" />
+  <a href="https://github.com/mutz555/musedeck/releases"><img src="https://img.shields.io/github/v/release/mutz555/musedeck?style=flat-square&amp;label=Release" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android-2ea44f?style=flat-square" alt="Platform: Windows and Android" />
+  <img src="https://img.shields.io/badge/Language-Indonesian-e9a23b?style=flat-square" alt="Indonesian language" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square" alt="Apache-2.0 License" /></a>
 </p>
+
+[Bahasa Indonesia](README.md) | **English**
+
+MuseDeck is a multi-account app for [Muse.ai](https://muse.ai) built with **Tauri 2** (Rust + web). Manage several Muse accounts in one app: every account keeps its own isolated session, quota usage and reset schedule stay visible, and conversations stay separated by account.
+
+> MuseDeck is an independent project and is not affiliated with Muse.ai.
+
+## Features
+
+- **Isolated multi-account sessions** — each account has its own session and cookies, so accounts never overwrite one another.
+- **Quota & reset schedule** — see used quota percentage and reset time for every account.
+- **Muse-first** — first-class Muse.ai support, including chats and media attachments.
+- **Distinctive themes** — dark **Midnight Muse** (obsidian + amber accent) and light **Porcelain & Ink** (ivory + vermilion accent).
+- **Three languages** — Indonesian by default, plus English and 简体中文.
+- **Power tools** — inherited from the open-source codebase: multi-AI chats/group chat, cookie import/export, encrypted sync & backup (`.maam`, WebDAV, sync server), built-in proxy pool (sing-box) on desktop, local MCP on desktop, and a Chrome/Edge browser extension.
+- **Built-in update check** — the app reads the latest release from this repository's GitHub Releases page.
+
+Some advanced features may differ between Windows and Android. Public builds in this repository are compiled from open-source code without private modules.
+
+## Themes
 
 <p align="center">
-  <img src="docs/screenshots/desktop-group-chat.png" alt="Multi-AI Group Chat" width="49%" />
-  <img src="docs/screenshots/desktop-v05-proxy-pool.png" alt="Built-in Proxy Pool" width="49%" />
+  <img src="design/theme-dark.png" alt="Midnight Muse dark theme" width="49%" />
+  <img src="design/theme-light.png" alt="Porcelain &amp; Ink light theme" width="49%" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/android-muse-accounts.png" alt="Mobile Accounts" width="210" />
-  <img src="docs/screenshots/android-muse-chat.png" alt="Mobile Isolated Chat" width="210" />
-  <img src="docs/screenshots/desktop-v05-cue-roles.png" alt="Cue Multi-Roles" width="380" />
-</p>
+## Download &amp; Install
 
-## Download & Installation
-
-Download from [GitHub Releases](https://github.com/ldjx7/multi-agent-account-manager/releases) (in-place upgrades keep all accounts):
+Download from [GitHub Releases](https://github.com/mutz555/musedeck/releases). Installing a newer version over an old one keeps your account data.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| macOS | `account-manager-macos-universal.dmg` | Apple Silicon & Intel (macOS 14+); drag to `/Applications`, run `xattr -rd com.apple.quarantine /Applications/叠号.app` if warned |
-| Windows | `account-manager-windows-x64-setup.exe` | x64 (Win 10 / 11); SmartScreen → More info → Run anyway; WebView2 required |
-| Android | `account-manager-android-universal-release.apk` | Android 7.0+ (16KB page-aligned for Android 15/16); allow unknown apps; SHA-256 verified in-app updates |
-| iOS | `account-manager-ios-unsigned.ipa` | Unsigned iOS 17.0+ IPA (Simplified Chinese prompts); self-sign via Sideloadly / SideStore / AltStore |
-| Browser Extension | `account-manager-browser-extension.zip` | Load unpacked in Chrome / Edge Developer Mode |
+| **Windows** | `account-manager-windows-x64-setup.exe` | Windows 10/11 x64, NSIS installer. If SmartScreen appears, choose **More info → Run anyway**. |
+| **Android** | `account-manager-android-universal-release.apk` | Android 7.0+, officially signed release APK. Allow installation from unknown sources when prompted. |
 
-> Self-hosted sync server: `ghcr.io/ldjx7/diehao-sync-server:latest` ([`sync-server/`](sync-server)) | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ldjx7/multi-agent-account-manager/tree/main/sync-server-cf)
+MuseDeck release targets are **Android + Windows**. Release `v0.9.11` still contains legacy macOS/iOS assets from the upstream codebase, but future releases no longer build them.
 
 ## Local Development
 
-Requirements: Node.js 22+, Rust 1.85+, Go 1.25+ (mobile sing-box), Android SDK/NDK 26+, macOS + Xcode (iOS).
+Requirements:
+
+- Node.js 22+
+- Rust 1.85+
+- Go 1.25+ (`social-bridge` sidecar)
+- Android SDK/NDK + JDK 17 if you want to build Android locally
 
 ```bash
 npm ci
-npm run tauri -- dev
-npm run tauri -- build
-bash scripts/build-ios-ipa.sh
-cd sync-server && docker compose up -d
-cd sync-server-cf && npx wrangler deploy
+npm run build          # type-check + web build
+npm run dev            # web dev server
+npm run tauri -- dev   # run the desktop app
 ```
 
-## Credits & License
+Android + Windows release builds run automatically in GitHub Actions via `.github/workflows/release.yml` when a `v*` tag is pushed. Android signing uses repository secrets (`ANDROID_KEYSTORE_*`); the keystore and passwords are never stored in the repository.
 
-- References: [qybaihe/botark](https://github.com/qybaihe/botark), [Resinat/Resin](https://github.com/Resinat/Resin).
-- Licensed under [Apache-2.0](LICENSE). Active in [LINUX DO](https://linux.do/). This repo is the standalone open-source Community Edition; official Releases may include closed-source Pro extensions.
+## License &amp; Credits
+
+- [Apache-2.0](LICENSE) licensed.
+- Built from the open-source `multi-agent-account-manager` v0.9.11 codebase (Apache-2.0).
+- Thanks to the authors of the open-source projects that made this work possible.
