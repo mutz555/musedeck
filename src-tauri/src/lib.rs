@@ -1354,8 +1354,9 @@ async fn set_app_language(
   if webview.label() != "manager" {
     return Err("Only the account manager can change the app language".to_string());
   }
+  // String native (Rust/Kotlin) masih dwibahasa zh/en; "id" memakai jalur Inggris.
   let english = match language.as_str() {
-    "en" => true,
+    "en" | "id" => true,
     "zh-CN" => false,
     _ => return Err("Unsupported app language".to_string()),
   };
