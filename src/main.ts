@@ -51,6 +51,7 @@ if (typeof window !== "undefined") {
   });
 }
 import "./styles.css";
+import "./musedeck-theme.css";
 import {
   attachLiquidLens,
   animateModalMorphClose,
@@ -2427,6 +2428,9 @@ applyTheme();
 
 const APPEARANCE_STORAGE_KEY = "maam_appearance_v1";
 const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
+  { label: "琥珀", color: "#e9a23b" },
+  { label: "朱砂", color: "#c1442e" },
+  { label: "鼠尾草绿", color: "#55795e" },
   { label: "紫罗兰", color: "#6d28d9" },
   { label: "科技蓝", color: "#2563eb" },
   { label: "青碧", color: "#0891b2" },
@@ -2437,7 +2441,7 @@ const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
 ];
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
-  accent: "#2563eb",
+  accent: "#e9a23b",
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,

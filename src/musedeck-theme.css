@@ -1,0 +1,252 @@
+/* ==========================================================================
+   MuseDeck — theme layer
+   Diimpor setelah styles.css, jadi override semua token warna & tipografi
+   di app. Prinsip: satu warna aksen, hairline border, tanpa glow/gradient,
+   radius kecil, dan angka tabular.
+   ========================================================================== */
+
+/* ---------- tipografi ---------- */
+:root {
+  font-family: system-ui, -apple-system, "SF Pro Text", "Helvetica Neue", "Noto Sans", sans-serif;
+  font-feature-settings: "tnum" 0;
+}
+
+/* ---------- terang: Porcelain & Ink ---------- */
+:root {
+  --rail-bg: #f1ece1;
+  --rail-hover: #e8e1d3;
+  --rail-active: #ece1cd;
+  --list-bg: #fbf8f1;
+  --stage-bg: #f3ede1;
+  --card-hover: #f6f1e6;
+  --card-active: #f0e6d3;
+  --card-active-border: #ddc9a6;
+  --border: #e3dac9;
+  --border-strong: #cec1aa;
+  --text-main: #1e1a15;
+  --text-sub: #6b6155;
+  --text-muted: #94897a;
+  --primary: #c1442e;
+  --primary-hover: #a8391f;
+  --primary-soft: rgba(193, 68, 46, 0.12);
+  --online: #3f6b4f;
+  --danger: #b23a2a;
+  --danger-hover: #94301f;
+  --danger-soft: rgba(178, 58, 42, 0.1);
+  --warn-bg: #fbf1de;
+  --warn-border: #e4c68c;
+  --warn-text: #7a5410;
+}
+
+/* ---------- gelap: Midnight Muse ---------- */
+:root[data-theme="dark"] {
+  --rail-bg: #0f1114;
+  --rail-hover: #171a20;
+  --rail-active: #1e2229;
+  --list-bg: #14171c;
+  --stage-bg: #0b0d10;
+  --card-hover: #191d23;
+  --card-active: #20252c;
+  --card-active-border: #3c3320;
+  --border: #23272e;
+  --border-strong: #343a44;
+  --text-main: #eceae4;
+  --text-sub: #9ba0a8;
+  --text-muted: #6d727a;
+  --primary: #e9a23b;
+  --primary-hover: #d18f2c;
+  --primary-soft: rgba(233, 162, 59, 0.16);
+  --online: #5fae7f;
+  --danger: #e0604f;
+  --danger-hover: #c94e3e;
+  --danger-soft: rgba(224, 96, 79, 0.14);
+  --warn-bg: rgba(233, 162, 59, 0.12);
+  --warn-border: rgba(233, 162, 59, 0.32);
+  --warn-text: #f0c274;
+}
+
+/* ---------- komponen: sapuan halus, tanpa glow ---------- */
+:root :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+:root .rail-logo-box,
+:root .stage-logo-tile {
+  border-radius: 12px;
+}
+
+:root .rail-btn,
+:root .mobile-tab,
+:root .count-badge,
+:root .status-pill {
+  border-radius: 10px;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.num,
+.account-quota,
+.quota-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- komponen inti: ganti warna hardcoded upstream ---------- */
+:root .btn,
+:root .mini-btn,
+:root .modal-input,
+:root .input {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+:root .btn:hover,
+:root .mini-btn:hover {
+  background: var(--card-hover);
+  border-color: var(--primary);
+}
+
+:root .btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+:root .btn.primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+:root .btn.danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+:root .btn.danger:hover {
+  background: var(--danger-soft);
+}
+
+:root .count-badge,
+:root .status-pill {
+  background: var(--bg-soft);
+  color: var(--text-sub);
+  border-radius: 6px;
+}
+
+:root .account-row {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+:root .account-row:hover {
+  background: var(--card-hover);
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+:root .account-row.active {
+  background: var(--card-active);
+  border-color: var(--primary);
+  box-shadow: none;
+}
+
+:root .account-row.alert-extra {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+:root .account-row.alert-low {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+:root .account-row.alert-critical {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+:root .account-row.switching {
+  background: var(--card-hover);
+  border-color: var(--border-strong);
+}
+
+/* ---------- dark: samakan spesifisitas dengan aturan upstream ---------- */
+:root[data-theme="dark"] .account-row {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .account-row:hover {
+  background: var(--card-hover);
+  border-color: var(--border-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .account-row.active {
+  background: var(--card-active);
+  border-color: var(--primary);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .account-row.alert-low {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+:root[data-theme="dark"] .account-row.alert-critical {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+:root[data-theme="dark"] .count-badge,
+:root[data-theme="dark"] .status-pill,
+:root[data-theme="dark"] .shortcut-status-pill {
+  background: var(--bg-soft);
+  color: var(--text-sub);
+}
+
+:root[data-theme="dark"] .btn:not(.primary):not(.danger):not(.danger-outline),
+:root[data-theme="dark"] .mini-btn,
+:root[data-theme="dark"] .ghost-icon-btn {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text-main);
+}
+
+:root[data-theme="dark"] .btn:not(.primary):not(.danger):not(.danger-outline):hover,
+:root[data-theme="dark"] .mini-btn:hover,
+:root[data-theme="dark"] .ghost-icon-btn:hover {
+  background: var(--card-hover);
+  border-color: var(--primary);
+}
+
+:root[data-theme="dark"] .btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #17130c;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .btn.danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ---------- gerak lembut, hormati preferensi pengguna ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -5,7 +5,7 @@ const destination = new URL("../src-tauri/gen/android/app/src/main/res/", import
 const configPath = new URL("../src-tauri/tauri.conf.json", import.meta.url);
 const { productName } = JSON.parse(readFileSync(configPath, "utf8"));
 const zhAppLabel = (productName || "叠号").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const enAppLabel = "Diehao";
+const enAppLabel = "MuseDeck";
 
 cpSync(source, destination, { recursive: true });
 
@@ -26,3 +26,9 @@ const zhDir = new URL("values-zh/", destination);
 mkdirSync(zhDir, { recursive: true });
 const zhStringsPath = new URL("strings.xml", zhDir);
 writeFileSync(zhStringsPath, replaceLabels(strings, zhAppLabel));
+
+// Bahasa Indonesia: label sama, tapi tetap punya resource sendiri
+const idDir = new URL("values-id/", destination);
+mkdirSync(idDir, { recursive: true });
+const idStringsPath = new URL("strings.xml", idDir);
+writeFileSync(idStringsPath, replaceLabels(strings, "MuseDeck"));
