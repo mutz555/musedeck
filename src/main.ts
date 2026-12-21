@@ -412,7 +412,7 @@ type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "noti
 
 const BROADCAST_PROMPT_STORAGE_KEY = "diehao_broadcast_prompt";
 const BROADCAST_CHANNEL_STORAGE_KEY = "diehao_broadcast_channel";
-const BROADCAST_DEFAULT_PROMPT = "你好";
+const broadcastDefaultPrompt = (): string => t("你好");
 const BROADCAST_PROTOCOL_PROVIDERS: readonly ProviderId[] = ["muse", "hark", "cue", "xiaodou", "dot", "gemini"];
 
 type ModalMode =
@@ -915,7 +915,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
             .replace(/\s+/g, " ")
             .trim();
           if (line) {
-            const part = `--- 第 ${pageNum} 页 ---\n${line}`;
+            const part = `${t("--- 第 {0} 页 ---", pageNum)}\n${line}`;
             chunks.push(part);
             totalLen += part.length;
             if (totalLen >= 50_000) break;
@@ -925,7 +925,7 @@ async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
         }
       }
       if (pdf.numPages > maxPages && chunks.length > 0) {
-        chunks.push(`...（PDF 共 ${pdf.numPages} 页，已提取前 ${maxPages} 页）`);
+        chunks.push(t("...（PDF 共 {0} 页，已提取前 {1} 页）", pdf.numPages, maxPages));
       }
       return chunks.join("\n\n").slice(0, 50_000);
     } finally {
@@ -1942,17 +1942,17 @@ const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
     name: "极致简洁中文",
     description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
-    content: "统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。",
+    content: t("统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。"),
   },
   {
     name: "架构与风险评审",
     description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
-    content: "分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。",
+    content: t("分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。"),
   },
   {
     name: "交叉事实核查",
     description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
-    content: "若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。",
+    content: t("若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。"),
   },
 ];
 
@@ -7023,7 +7023,7 @@ function renderDesktopDetailDrawer(
           ? `<div class="wx-task-deliverables">${(card.deliverables ?? [])
               .map(
                 (d) =>
-                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl}（点击复制路径/链接）`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
+                  `<button class="wx-deliv-pill" data-copy-deliverable="${escapeHtml(d.pathOrUrl)}" title="${escapeHtml(`${d.pathOrUrl}${t("（点击复制路径/链接）")}`)}" type="button">${d.kind === "image" ? "🖼" : d.kind === "url" ? "🔗" : "📄"} ${escapeHtml(d.label || d.pathOrUrl)}</button>`
               )
               .join("")}</div>`
           : "";
@@ -11317,7 +11317,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       .join("、");
     const broadcastPreviewSuffix =
       broadcastTargets.length > 6 ? t(" 等 {0} 个", String(broadcastTargets.length)) : "";
-    const broadcastPromptIsDefault = (modal.broadcastPrompt.trim() || BROADCAST_DEFAULT_PROMPT) === BROADCAST_DEFAULT_PROMPT && modal.broadcastPrompt === BROADCAST_DEFAULT_PROMPT;
+    const broadcastDefault = broadcastDefaultPrompt();
+    const broadcastPromptIsDefault = (modal.broadcastPrompt.trim() || broadcastDefault) === broadcastDefault && modal.broadcastPrompt === broadcastDefault;
     const broadcastTabHtml = `
       <div class="appearance-section">
         <div class="appearance-row-head">
@@ -15324,7 +15325,7 @@ function extractDiehaoWorkflowSpecs(text: string): Array<{
       };
       if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
         results.push({
-          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : "AI 生成工作流",
+          name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : t("AI 生成工作流"),
           nodes: parsed.nodes as Array<{ kind: string; title?: string; prompt?: string }>,
           edges: Array.isArray(parsed.edges) ? (parsed.edges as Array<{ from: string; to: string }>) : undefined,
           rawJson: raw,
@@ -16853,7 +16854,7 @@ function isAsciiWordChar(ch: string | undefined): boolean {
   return Boolean(ch && /^[A-Za-z0-9_]$/.test(ch));
 }
 
-const ALL_MENTION_KEYWORDS = ["全体成员", "所有人", "全体", "all"];
+const ALL_MENTION_KEYWORDS = ["全体成员", "所有人", "全体", "all", "semua"];
 
 function memberProviderTag(providerId: string): string {
   if (providerId === "muse") return "Muse";
@@ -22526,7 +22527,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           {
             label: t("全体成员"),
             sub: t("向全部有效成员转发"),
-            insert: getLanguage() === "en" ? "all" : "全体成员",
+            insert: getLanguage() === "en" ? "all" : getLanguage() === "id" ? "semua" : "全体成员",
           },
           ...groupByMemberCategory(
             state,
@@ -22907,11 +22908,15 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         }
       })(),
       broadcastPrompt: (() => {
+        const fallback = broadcastDefaultPrompt();
         try {
           const saved = localStorage.getItem(BROADCAST_PROMPT_STORAGE_KEY);
-          return saved !== null ? saved : BROADCAST_DEFAULT_PROMPT;
+          if (saved === null) return fallback;
+          // Nilai bawaan lama ("你好") dimigrasikan ke bahasa aktif.
+          if (saved === "你好" && getLanguage() !== "zh-CN") return fallback;
+          return saved;
         } catch {
-          return BROADCAST_DEFAULT_PROMPT;
+          return fallback;
         }
       })(),
       broadcastSending: false,
@@ -26918,9 +26923,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   });
   document.querySelector<HTMLButtonElement>("#modal-broadcast-reset-btn")?.addEventListener("click", () => {
     if (modal.kind !== "settings" || modal.broadcastSending) return;
-    modal.broadcastPrompt = BROADCAST_DEFAULT_PROMPT;
+    modal.broadcastPrompt = broadcastDefaultPrompt();
     try {
-      localStorage.setItem(BROADCAST_PROMPT_STORAGE_KEY, BROADCAST_DEFAULT_PROMPT);
+      localStorage.setItem(BROADCAST_PROMPT_STORAGE_KEY, broadcastDefaultPrompt());
     } catch {}
     render();
   });
@@ -26946,7 +26951,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         ? available.flatMap((item) => item.accounts)
         : available.find((item) => item.providerId === channel)?.accounts ?? [];
     if (targets.length === 0) return;
-    const content = currentModal.broadcastPrompt.trim() || BROADCAST_DEFAULT_PROMPT;
+    const content = currentModal.broadcastPrompt.trim() || broadcastDefaultPrompt();
     const progress = { total: targets.length, done: 0, succeeded: 0, failed: 0, errors: [] as string[] };
     currentModal.broadcastSending = true;
     currentModal.broadcastProgress = progress;
@@ -28713,7 +28718,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const base = modal.gwStatus?.baseUrl || `http://127.0.0.1:${modal.gwPortDraft || 19735}/v1`;
     const key = modal.gwStatus?.apiKey || state.settings.localGateway?.apiKey || "YOUR_API_KEY";
     const poolAlias = state.settings.localGateway?.pools.find((p) => p.enabled)?.modelAlias || "muse-pool";
-    const snippet = `curl ${base}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${poolAlias}","stream":true,"messages":[{"role":"user","content":"你好，请简短自我介绍"}]}'`;
+    const sampleContent = t("你好，请简短自我介绍");
+    const snippet = `curl ${base}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${poolAlias}","stream":true,"messages":[{"role":"user","content":"${sampleContent}"}]}'`;
     void copyTextWithFlash(snippet, ev.currentTarget as HTMLButtonElement);
     showInlineNotice(t("已复制 curl 调用示例"));
   });
@@ -31137,11 +31143,11 @@ async function bootstrap(): Promise<void> {
       );
       if (inputEl) {
         const tpl = [
-          "请帮我设计一个叠号创意工作台工作流，并用以下格式输出 JSON：",
+          t("请帮我设计一个叠号创意工作台工作流，并用以下格式输出 JSON："),
           "```diehao-workflow",
-          '{"name":"工作流名称","nodes":[{"key":"n1","kind":"text","title":"脚本","prompt":"..."},{"key":"n2","kind":"ai_image","title":"出图","prompt":"...","candidate_count":2,"aspect_ratio":"9:16"},{"key":"n3","kind":"ai_video","title":"图生视频","prompt":"...","duration_secs":10,"aspect_ratio":"9:16"},{"key":"n4","kind":"export","title":"导出"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"},{"from":"n3","to":"n4"}]}',
+          t('{"name":"工作流名称","nodes":[{"key":"n1","kind":"text","title":"脚本","prompt":"..."},{"key":"n2","kind":"ai_image","title":"出图","prompt":"...","candidate_count":2,"aspect_ratio":"9:16"},{"key":"n3","kind":"ai_video","title":"图生视频","prompt":"...","duration_secs":10,"aspect_ratio":"9:16"},{"key":"n4","kind":"export","title":"导出"}],"edges":[{"from":"n1","to":"n2"},{"from":"n2","to":"n3"},{"from":"n3","to":"n4"}]}'),
           "```",
-          "我的需求是：",
+          t("我的需求是："),
         ].join("\n");
         inputEl.value = inputEl.value.trim() ? `${inputEl.value.trim()}\n\n${tpl}` : tpl;
         inputEl.dispatchEvent(new Event("input", { bubbles: true }));
