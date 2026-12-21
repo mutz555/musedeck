@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- MuseDeck: monogram M + motif deck bertingkat -->
+  <g fill="none" stroke="#E9A23B" stroke-width="96" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M258 560V150l254 236 254-236v410"/>
+  </g>
+  <g>
+    <rect x="300" y="632" width="330" height="40" rx="20" fill="#E9A23B"/>
+    <rect x="300" y="698" width="238" height="40" rx="20" fill="#B77F2A"/>
+    <rect x="300" y="764" width="146" height="40" rx="20" fill="#81591E"/>
+  </g>
+</svg>
