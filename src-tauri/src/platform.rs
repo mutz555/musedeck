@@ -4981,6 +4981,29 @@ pub fn parse_hark_callback_request(raw_http: &str) -> Option<(bool, HarkOAuthCal
   Some((false, payload))
 }
 
+pub static CALLBACK_PAGE_LANG: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_callback_language(language: &str) {
+  let code = match language {
+    "en" => 1u8,
+    "id" => 2u8,
+    _ => 0u8,
+  };
+  CALLBACK_PAGE_LANG.store(code, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(any(desktop, target_os = "android"))]
+fn hark_callback_html(android: bool) -> &'static str {
+  match (CALLBACK_PAGE_LANG.load(std::sync::atomic::Ordering::Relaxed), android) {
+    (1, true) => "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>MuseDeck</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark authorization complete</h3><p style=\"color:#666;margin-bottom:20px\">Returning to MuseDeck automatically…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">Click to return to MuseDeck</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>",
+    (1, false) => "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>MuseDeck</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark authorization complete</h3><p style=\"color:#666\">Returning to MuseDeck; you can close this page.</p><script>setTimeout(function(){window.close()},500)</script></body></html>",
+    (2, true) => "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>MuseDeck</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Otorisasi Hark selesai</h3><p style=\"color:#666;margin-bottom:20px\">Kembali otomatis ke MuseDeck…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">Klik untuk kembali ke MuseDeck</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>",
+    (2, false) => "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><title>MuseDeck</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Otorisasi Hark selesai</h3><p style=\"color:#666\">Kembali ke MuseDeck; Anda dapat menutup halaman ini.</p><script>setTimeout(function(){window.close()},500)</script></body></html>",
+    (_, true) => "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>叠号</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666;margin-bottom:20px\">正在自动返回「叠号」…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">点击返回「叠号」</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>",
+    (_, false) => "<!doctype html><html><head><meta charset=\"utf-8\"><title>叠号</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666\">正在返回「叠号」，您可以关闭此页面。</p><script>setTimeout(function(){window.close()},500)</script></body></html>",
+  }
+}
+
 #[cfg(any(desktop, target_os = "android"))]
 pub async fn ensure_hark_callback_listener<F, Fut>(on_callback: F) -> Result<u16, String>
 where
@@ -5029,10 +5052,7 @@ where
                 .await;
               return;
             }
-            #[cfg(target_os = "android")]
-            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>叠号</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666;margin-bottom:20px\">正在自动返回「叠号」…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">点击返回「叠号」</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>";
-            #[cfg(not(target_os = "android"))]
-            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>叠号</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666\">正在返回「叠号」，您可以关闭此页面。</p><script>setTimeout(function(){window.close()},500)</script></body></html>";
+            let body_html = hark_callback_html(cfg!(target_os = "android"));
             let resp = format!(
               "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
               body_html.len(),

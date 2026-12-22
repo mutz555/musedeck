@@ -1001,69 +1001,6 @@ pub async fn open_external_url(app: &AppHandle, raw_url: &str) -> Result<(), Str
   }
 }
 
-const COMMUNITY_QR_JSON_URL: &str =
-  "https://raw.githubusercontent.com/mutz555/musedeck/main/community.json";
-const COMMUNITY_DISCUSSIONS_URL: &str =
-  "https://github.com/mutz555/musedeck/discussions";
-const COMMUNITY_TELEGRAM_URL: &str = "https://t.me/+MvesIGdQFGxiODk9";
-const MAX_QR_IMAGE_BYTES: usize = 2 * 1024 * 1024;
-static COMMUNITY_QR_CACHE: tokio::sync::OnceCell<
-  tokio::sync::Mutex<Option<(std::time::Instant, CommunityQrInfo)>>,
-> = tokio::sync::OnceCell::const_new();
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CommunityQrInfo {
-  pub title: String,
-  pub subtitle: String,
-  pub qr_data_url: Option<String>,
-  pub wechat_qr_data_url: Option<String>,
-  pub qr2_data_url: Option<String>,
-  pub wechat_qr2_data_url: Option<String>,
-  pub wechat_id: String,
-  pub qq_group2: String,
-  pub telegram_url: String,
-  pub group_tip: String,
-  pub github_url: String,
-  pub updated_at: Option<String>,
-  pub source: String,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RemoteCommunityConfig {
-  title: Option<String>,
-  subtitle: Option<String>,
-  qr_url: Option<String>,
-  wechat_qr_url: Option<String>,
-  qr_url2: Option<String>,
-  wechat_qr_url2: Option<String>,
-  wechat_id: Option<String>,
-  qq_group2: Option<String>,
-  telegram_url: Option<String>,
-  group_tip: Option<String>,
-  github_url: Option<String>,
-  updated_at: Option<String>,
-}
-
-fn fallback_community_qr() -> CommunityQrInfo {
-  CommunityQrInfo {
-    title: "加入「叠号」AI交流群".to_string(),
-    subtitle: "问题反馈 · 许愿新 AI 平台适配 · 交流多账号玩法".to_string(),
-    qr_data_url: None,
-    wechat_qr_data_url: None,
-    qr2_data_url: None,
-    wechat_qr2_data_url: None,
-    wechat_id: "550964438".to_string(),
-    qq_group2: "1138663613".to_string(),
-    telegram_url: COMMUNITY_TELEGRAM_URL.to_string(),
-    group_tip: "1/2群已满可加3群：QQ 3群 1138663613，或扫码加入微信 3群 / 添加作者 QQ 550964438 或个人微信。".to_string(),
-    github_url: COMMUNITY_DISCUSSIONS_URL.to_string(),
-    updated_at: None,
-    source: "fallback".to_string(),
-  }
-}
-
 fn detect_qr_mime(content_type: Option<&str>, bytes: &[u8]) -> Option<&'static str> {
   if let Some(ct) = content_type {
     let lower = ct.to_ascii_lowercase();
@@ -1090,127 +1027,6 @@ fn detect_qr_mime(content_type: Option<&str>, bytes: &[u8]) -> Option<&'static s
     return Some("image/webp");
   }
   None
-}
-
-async fn fetch_qr_image_data_url(
-  client: &reqwest::Client,
-  raw_url: Option<String>,
-) -> Option<String> {
-  let qr_url_raw = raw_url.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())?;
-  let qr_url = Url::parse(&qr_url_raw).ok()?;
-  if qr_url.scheme() != "https" {
-    return None;
-  }
-  let img_resp = client.get(qr_url).send().await.ok()?;
-  if !img_resp.status().is_success() {
-    return None;
-  }
-  let ct = img_resp
-    .headers()
-    .get(reqwest::header::CONTENT_TYPE)
-    .and_then(|v| v.to_str().ok())
-    .map(|s| s.to_string());
-  let bytes = img_resp.bytes().await.ok()?;
-  if bytes.is_empty() || bytes.len() > MAX_QR_IMAGE_BYTES {
-    return None;
-  }
-  let mime = detect_qr_mime(ct.as_deref(), &bytes)?;
-  use base64::Engine as _;
-  let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
-  Some(format!("data:{mime};base64,{encoded}"))
-}
-
-async fn load_remote_community_qr() -> Result<CommunityQrInfo, String> {
-  let config_url = std::env::var("MAAM_COMMUNITY_QR_URL")
-    .ok()
-    .map(|v| v.trim().to_string())
-    .filter(|v| !v.is_empty())
-    .unwrap_or_else(|| COMMUNITY_QR_JSON_URL.to_string());
-  let parsed = Url::parse(&config_url).map_err(|_| "无效的交流群配置地址".to_string())?;
-  if parsed.scheme() != "https" {
-    return Err("仅支持 HTTPS 远程配置".to_string());
-  }
-
-  let client = build_http_client(&format!("multi-agent-account-manager/{}", env!("CARGO_PKG_VERSION")), 5)?;
-  let resp = client
-    .get(parsed)
-    .send()
-    .await
-    .map_err(|e| format!("拉取交流群配置失败: {e}"))?;
-  if !resp.status().is_success() {
-    return Err(format!("拉取交流群配置返回 {}", resp.status()));
-  }
-  let cfg = resp
-    .json::<RemoteCommunityConfig>()
-    .await
-    .map_err(|e| format!("解析交流群配置失败: {e}"))?;
-
-  let mut info = fallback_community_qr();
-  if let Some(v) = cfg.title.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-    info.title = v;
-  }
-  if let Some(v) = cfg.subtitle.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-    info.subtitle = v;
-  }
-  if let Some(v) = cfg.wechat_id.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-    info.wechat_id = v;
-  }
-  if let Some(v) = cfg.qq_group2.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-    info.qq_group2 = v;
-  }
-  if let Some(v) = cfg
-    .telegram_url
-    .map(|s| s.trim().to_string())
-    .filter(|s| Url::parse(s).is_ok_and(|u| u.scheme() == "https"))
-  {
-    info.telegram_url = v;
-  }
-  if let Some(v) = cfg.group_tip.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
-    info.group_tip = v;
-  }
-  if let Some(v) = cfg
-    .github_url
-    .map(|s| s.trim().to_string())
-    .filter(|s| Url::parse(s).is_ok_and(|u| u.scheme() == "https"))
-  {
-    info.github_url = v;
-  }
-  info.updated_at = cfg.updated_at.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-
-  let (qr_data_url, wechat_qr_data_url, qr2_data_url, wechat_qr2_data_url) = tokio::join!(
-    fetch_qr_image_data_url(&client, cfg.qr_url),
-    fetch_qr_image_data_url(&client, cfg.wechat_qr_url),
-    fetch_qr_image_data_url(&client, cfg.qr_url2),
-    fetch_qr_image_data_url(&client, cfg.wechat_qr_url2)
-  );
-  info.qr_data_url = qr_data_url;
-  info.wechat_qr_data_url = wechat_qr_data_url;
-  info.qr2_data_url = qr2_data_url;
-  info.wechat_qr2_data_url = wechat_qr2_data_url;
-  info.source = "remote".to_string();
-  Ok(info)
-}
-
-pub async fn fetch_community_qr(force: bool) -> Result<CommunityQrInfo, String> {
-  let cache_lock = COMMUNITY_QR_CACHE
-    .get_or_init(|| async { tokio::sync::Mutex::new(None) })
-    .await;
-  if !force {
-    let guard = cache_lock.lock().await;
-    if let Some((fetched_at, ref cached)) = *guard {
-      if fetched_at.elapsed() < std::time::Duration::from_secs(600) {
-        return Ok(cached.clone());
-      }
-    }
-  }
-
-  let info = match load_remote_community_qr().await {
-    Ok(remote) => remote,
-    Err(_) => fallback_community_qr(),
-  };
-  let mut guard = cache_lock.lock().await;
-  *guard = Some((std::time::Instant::now(), info.clone()));
-  Ok(info)
 }
 
 const SPECIAL_THANKS_JSON_URL: &str =
@@ -1387,21 +1203,21 @@ fn build_thanks_base(cfg: &RemoteThanksConfig, source: &str) -> SpecialThanksInf
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("特别感谢")
+      .unwrap_or("Special Thanks")
       .to_string(),
     subtitle: cfg
       .subtitle
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("感谢每一位赞赏与支持「叠号」的朋友")
+      .unwrap_or("Thanks to everyone who supports MuseDeck.")
       .to_string(),
     footer_tip: cfg
       .footer_tip
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。")
+      .unwrap_or("")
       .to_string(),
     updated_at: cfg
       .updated_at
@@ -1449,7 +1265,7 @@ fn parse_remote_thanks_config(val: serde_json::Value) -> Result<RemoteThanksConf
     _ => val,
   };
   serde_json::from_value::<RemoteThanksConfig>(inner)
-    .map_err(|e| format!("解析特别感谢名单失败: {e}"))
+    .map_err(|e| format!("解析Special Thanks名单失败: {e}"))
 }
 
 async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
@@ -1473,10 +1289,10 @@ async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
     6,
   )?;
 
-  let mut last_err = "未能获取特别感谢名单".to_string();
+  let mut last_err = "未能获取Special Thanks名单".to_string();
   for (config_url, source_tag) in candidates {
     let Ok(parsed) = Url::parse(&config_url) else {
-      last_err = "无效的特别感谢配置地址".to_string();
+      last_err = "无效的Special Thanks配置地址".to_string();
       continue;
     };
     if parsed.scheme() != "https" && !is_allowed_http_loopback(&parsed) {
@@ -1487,18 +1303,18 @@ async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
     let resp = match client.get(parsed).send().await {
       Ok(r) => r,
       Err(e) => {
-        last_err = format!("拉取特别感谢名单失败: {e}");
+        last_err = format!("拉取Special Thanks名单失败: {e}");
         continue;
       }
     };
     if !resp.status().is_success() {
-      last_err = format!("拉取特别感谢名单返回 {}", resp.status());
+      last_err = format!("拉取Special Thanks名单返回 {}", resp.status());
       continue;
     }
     let val = match resp.json::<serde_json::Value>().await {
       Ok(v) => v,
       Err(e) => {
-        last_err = format!("解析特别感谢名单失败: {e}");
+        last_err = format!("解析Special Thanks名单失败: {e}");
         continue;
       }
     };
@@ -1568,7 +1384,7 @@ mod tests {
   #[test]
   fn parse_special_thanks_and_qq_avatar_fallback() {
     let raw = r#"{
-      "title": "特别感谢",
+      "title": "Special Thanks",
       "qq": [{ "name": "QQ赞赏者B", "qq": "12345678" }],
       "wechat": [{ "name": "微信赞赏者A", "avatarUrl": "https://example.com/a.png", "note": "加油" }],
       "alipay": [{ "name": "支付宝赞赏者D", "avatarUrl": "https://example.com/d.png" }],
@@ -1593,14 +1409,14 @@ mod tests {
     assert_eq!(resolve_thanks_avatar_url(&cfg.binance[0], false), None);
 
     let fb = fallback_special_thanks();
-    assert_eq!(fb.title, "特别感谢");
+    assert_eq!(fb.title, "Special Thanks");
     assert_eq!(fb.source, "fallback");
 
     let wrapped = serde_json::json!({
       "ok": true,
       "version": 2,
       "thanks": {
-        "title": "特别感谢",
+        "title": "Special Thanks",
         "qq": [{ "name": "QQ朋友", "qq": "10001" }],
         "wechat": [],
         "alipay": [{ "name": "支付宝朋友", "avatarUrl": "data:image/png;base64,AAA" }],

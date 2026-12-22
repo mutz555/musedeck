@@ -47,43 +47,191 @@ import kotlin.concurrent.thread
 
 internal object AccountSessionLanguage {
     private const val PREFS_NAME = "maam_ui_prefs"
+    private const val PREF_LANGUAGE_KEY = "ui_language"
     private const val PREF_ENGLISH_KEY = "ui_english"
 
     @Volatile
-    var english = Locale.getDefault().language != "zh"
+    var language: String = defaultLanguage()
+
+    val english: Boolean
+        get() = language == "en"
+
+    private fun defaultLanguage(): String = if (Locale.getDefault().language == "zh") "zh-CN" else "id"
+
+    private fun normalize(value: String?): String? = when (value) {
+        "zh-CN", "en", "id" -> value
+        else -> null
+    }
 
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        english = if (prefs.contains(PREF_ENGLISH_KEY)) {
-            prefs.getBoolean(PREF_ENGLISH_KEY, english)
-        } else {
-            Locale.getDefault().language != "zh"
-        }
+        val saved = prefs.getString(PREF_LANGUAGE_KEY, null)
+        language = normalize(saved)
+            ?: if (prefs.contains(PREF_ENGLISH_KEY)) {
+                if (prefs.getBoolean(PREF_ENGLISH_KEY, false)) "en" else "zh-CN"
+            } else {
+                defaultLanguage()
+            }
     }
 
-    fun setEnglish(context: Context, value: Boolean) {
-        english = value
+    fun setLanguage(context: Context, value: String) {
+        val next = normalize(value) ?: defaultLanguage()
+        language = next
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(PREF_ENGLISH_KEY, value)
+            .putString(PREF_LANGUAGE_KEY, next)
+            .remove(PREF_ENGLISH_KEY)
             .apply()
     }
 
-    fun text(chinese: String, english: String): String = if (this.english) english else chinese
+    fun setEnglish(context: Context, value: Boolean) {
+        setLanguage(context, if (value) "en" else "zh-CN")
+    }
 
-    fun localizeTitle(raw: String): String {
-        if (!this.english) return raw
-        return raw
+    fun text(chinese: String, english: String): String = when (language) {
+        "id" -> indonesian(english)
+        "en" -> english
+        else -> chinese
+    }
+
+    private fun indonesian(english: String): String {
+        INDONESIAN[english]?.let { return it }
+        val prefixes = listOf(
+            "Failed to open account session: " to "Gagal membuka sesi akun: ",
+            "Failed to open Android WebView session: " to "Gagal membuka sesi Android WebView: ",
+            "Sign-in domain · " to "Domain masuk · ",
+            "Saved to Photos: " to "Tersimpan di galeri: ",
+            "Saved to Downloads: " to "Tersimpan di folder Unduhan: ",
+            "Saved to app downloads: " to "Tersimpan (folder unduhan aplikasi): ",
+            "Download failed: " to "Unduhan gagal: ",
+            "Find downloaded files in " to "Buka ",
+        )
+        for ((prefix, replacement) in prefixes) {
+            if (english.startsWith(prefix)) {
+                val rest = english.substring(prefix.length)
+                return if (prefix == "Find downloaded files in ") {
+                    "Buka $rest untuk melihat file yang diunduh"
+                } else {
+                    replacement + rest
+                }
+            }
+        }
+        Regex("^Failed to download update \\(HTTP (\\d+)\\)$").matchEntire(english)?.let {
+            return "Gagal mengunduh paket pembaruan (HTTP ${it.groupValues[1]})"
+        }
+        Regex("^Server error \\(HTTP (\\d+)\\)$").matchEntire(english)?.let {
+            return "Server mengembalikan status error (HTTP ${it.groupValues[1]})"
+        }
+        if (english.startsWith("Downloading ") && english.endsWith("…")) {
+            return "Mengunduh " + english.removePrefix("Downloading ").removeSuffix("…") + "…"
+        }
+        if (english.startsWith("Saving ") && english.endsWith("…")) {
+            return "Menyimpan " + english.removePrefix("Saving ").removeSuffix("…") + "…"
+        }
+        return english
+    }
+
+    fun localizeTitle(raw: String): String = when (language) {
+        "en" -> raw
             .replace("小豆 · 豆包", "Xiaodou · Doubao")
             .replace("小豆", "Xiaodou")
             .replace("已登录账号", "Signed-in account")
+        "id" -> raw
+            .replace("小豆 · 豆包", "Xiaodou · Doubao")
+            .replace("小豆", "Xiaodou")
+            .replace("已登录账号", "Akun yang sudah masuk")
+        else -> raw
     }
+
+    private val INDONESIAN: Map<String, String> = mapOf(
+        "Press back again to exit" to "Tekan kembali sekali lagi untuk keluar",
+        "Failed to check Android WebView capabilities" to "Gagal memeriksa kemampuan Android WebView",
+        "Account profile does not exist" to "Profil akun yang dikirim tidak ditemukan",
+        "Switch request expired" to "Permintaan perpindahan sudah kedaluwarsa",
+        "Target profile view is still active" to "Tampilan profil tujuan belum ditutup",
+        "System profile is busy; retry after restart" to "Profil sistem sedang terpakai; coba lagi setelah aplikasi dimulai ulang",
+        "Failed to delete Android profile" to "Gagal menghapus profil Android",
+        "No cookies to copy yet. Please sign in first." to "Belum ada Cookie yang bisa disalin. Silakan masuk terlebih dahulu.",
+        "Failed to write to clipboard. Please retry." to "Gagal menulis ke papan klip. Silakan coba lagi.",
+        "Failed to copy cookies. Please retry later." to "Gagal menyalin Cookie. Silakan coba lagi nanti.",
+        "No valid cookies found for Android profile. Check format." to "Tidak ada Cookie valid untuk profil Android. Periksa formatnya.",
+        "Failed to import cookies. Check format and retry." to "Gagal mengimpor Cookie. Periksa format lalu coba lagi.",
+        "Failed to export cookies. Please retry later." to "Gagal mengekspor Cookie. Silakan coba lagi nanti.",
+        "Only http/https external URLs are allowed" to "Hanya tautan eksternal http/https yang diizinkan",
+        "Failed to open URL in system browser" to "Gagal membuka tautan di browser sistem",
+        "Only http/https authorization URLs are allowed" to "Hanya tautan otorisasi http/https yang diizinkan",
+        "Unable to open auth tab" to "Tidak dapat membuka jendela otorisasi",
+        "Response body too large" to "Isi respons terlalu besar",
+        "Network request failed" to "Permintaan jaringan gagal",
+        "Unsupported HTTP method" to "Metode HTTP tidak didukung",
+        "Only HTTPS or private LAN HTTP URLs are allowed" to "Hanya alamat HTTPS atau WebDAV HTTP di jaringan lokal yang diizinkan",
+        "Connecting to download server…" to "Menghubungkan ke server unduhan...",
+        "Downloading installer…" to "Mengunduh paket instaler...",
+        "Verifying installer integrity…" to "Memverifikasi integritas paket instaler...",
+        "Installer SHA-256 verification failed. Please retry." to "Verifikasi SHA-256 paket gagal. Silakan coba lagi.",
+        "Enable \"Install unknown apps\" in settings, then return and tap Install again." to "Aktifkan \"Instal aplikasi tak dikenal\" di pengaturan, lalu kembali dan ketuk Instal lagi.",
+        "System installer opened. Follow prompts to update." to "Pemrogram pemasang sistem telah dibuka. Ikuti petunjuk untuk memperbarui.",
+        "Failed to open system installer" to "Gagal membuka pemrogram pemasang sistem",
+        "Failed to download update" to "Gagal mengunduh paket pembaruan",
+        "Only HTTPS update URLs are allowed" to "Hanya alamat pembaruan HTTPS yang diizinkan",
+        "Redirect missing Location header" to "Pengalihan tidak memiliki header Location",
+        "Redirect to non-HTTPS URL rejected" to "Pengalihan ke alamat non-HTTPS ditolak",
+        "Too many network redirects" to "Terlalu banyak pengalihan jaringan",
+        "Cached file not found" to "File cache tidak ditemukan",
+        "Could not save file" to "Gagal menyimpan file",
+        "Failed to request local network permission" to "Gagal meminta izin jaringan lokal",
+        "Could not open the QR scanner" to "Tidak dapat membuka pemindai kode QR",
+        "← Accounts" to "← Akun",
+        "Refresh" to "Segarkan",
+        "Close" to "Tutup",
+        "Open" to "Buka",
+        "Downloads" to "Folder unduhan",
+        "Verifying session…" to "Memverifikasi sesi...",
+        "Android WebView profile verification failed" to "Verifikasi profil Android WebView gagal",
+        "Top-level page origin or profile ownership check failed" to "Pemeriksaan asal halaman atau kepemilikan profil gagal",
+        "Account page was reclaimed by the system. Please reopen." to "Halaman akun diambil kembali oleh sistem. Silakan buka lagi.",
+        "Android WebView could not apply the account proxy" to "Android WebView tidak dapat menerapkan proxy akun",
+        "Save image" to "Simpan gambar",
+        "Google OAuth requires the system browser. Sign in with email/phone or import cookies in Account Settings." to "Google OAuth sesuai kebijakan harus memakai browser sistem; masuk dengan email/nomor telepon, atau impor Cookie lewat \"Impor Cookie\" di pengaturan akun",
+        "Unsupported download link protocol" to "Protokol tautan unduhan ini belum didukung",
+        "Could not apply the account proxy to the download" to "Proxy akun tidak dapat diterapkan pada unduhan",
+        "Unsupported download URL protocol" to "Protokol alamat unduhan tidak didukung",
+        "Download redirect missing target URL" to "Pengalihan unduhan tidak memiliki alamat tujuan",
+        "Too many download redirects" to "Terlalu banyak pengalihan unduhan",
+        "Network download failed" to "Unduhan jaringan gagal",
+        "Invalid data download link" to "Tautan unduhan data tidak valid",
+        "Failed to save data" to "Gagal menyimpan data",
+        "File exceeds 256MB limit" to "File melebihi batas ukuran 256MB",
+        "Failed to read blob file" to "Gagal membaca file Blob",
+        "Failed to create temporary download file" to "Gagal membuat file unduhan sementara",
+        "Failed to write download chunk" to "Gagal menulis potongan data unduhan",
+        "Failed to export file" to "Gagal mengekspor file",
+        "Download failed" to "Unduhan gagal",
+        "Local" to "Perangkat ini",
+        "User declined remote desktop action" to "Pengguna menolak operasi komputer jarak jauh ini",
+        "Confirm Remote Desktop Action" to "Konfirmasi operasi komputer jarak jauh",
+        "Allow" to "Izinkan",
+        "Deny" to "Tolak",
+        "Session switched" to "Sesi telah dipindahkan",
+        "No app can open this file type. Find it in Downloads." to "Tidak ada aplikasi yang bisa membuka jenis file ini. Buka di \"Folder unduhan\".",
+        "Files → Downloads" to "File → Unduhan pada sistem",
+        "Invalid filename" to "Nama file tidak valid",
+        "Unable to create download file" to "Gagal membuat file unduhan",
+        "Unable to write download file" to "Gagal menulis file unduhan",
+        "Unable to publish download file" to "Gagal menerbitkan file unduhan",
+        "Unable to create download folder" to "Gagal membuat folder unduhan",
+        "Allow camera access in system settings to scan a code." to "Izinkan akses kamera di pengaturan sistem untuk memindai kode.",
+        "Place the other device’s sync QR code in the frame" to "Letakkan kode QR sinkronisasi perangkat lain di dalam bingkai",
+        "Cancel" to "Batal",
+        "QR Sync" to "Sinkronisasi QR",
+    )
 }
 
 @InvokeArg
 class UiLanguageArgs {
     var english: Boolean = false
+    var language: String? = null
 }
 
 @InvokeArg
@@ -266,7 +414,9 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun setUiLanguage(invoke: Invoke) {
-        AccountSessionLanguage.setEnglish(activity, invoke.parseArgs(UiLanguageArgs::class.java).english)
+        val args = invoke.parseArgs(UiLanguageArgs::class.java)
+        val language = args.language ?: if (args.english) "en" else "zh-CN"
+        AccountSessionLanguage.setLanguage(activity, language)
         invoke.resolve(JSObject())
     }
 

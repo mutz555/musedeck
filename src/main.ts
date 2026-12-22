@@ -80,7 +80,6 @@ import type {
   BrowserBridgeStatus,
   BrowserBridgeUpdateResponse,
   CachedMediaPayload,
-  CommunityQrInfo,
   ComputerUseApprovalMode,
   CueDirectChatRecord,
   CustomProviderRecord,
@@ -413,6 +412,12 @@ type SettingsTab = "general" | "appearance" | "automation" | "broadcast" | "noti
 const BROADCAST_PROMPT_STORAGE_KEY = "diehao_broadcast_prompt";
 const BROADCAST_CHANNEL_STORAGE_KEY = "diehao_broadcast_channel";
 const broadcastDefaultPrompt = (): string => t("你好");
+
+function localizePromptTemplate(tpl: PromptTemplate): PromptTemplate {
+  const title = t(tpl.title);
+  const content = t(tpl.content);
+  return title === tpl.title && content === tpl.content ? tpl : { ...tpl, title, content };
+}
 const BROADCAST_PROTOCOL_PROVIDERS: readonly ProviderId[] = ["muse", "hark", "cue", "xiaodou", "dot", "gemini"];
 
 type ModalMode =
@@ -708,7 +713,6 @@ type ModalMode =
       error?: string;
     }
   | { kind: "update" }
-  | { kind: "community"; loading: boolean; data: CommunityQrInfo | null; error?: string }
   | { kind: "thanks"; loading: boolean; data: SpecialThanksInfo | null; error?: string }
   | {
       kind: "sponsors";
@@ -732,7 +736,6 @@ type ModalMode =
       message?: string;
       error?: string;
     }
-  | { kind: "sponsor" }
   | { kind: "cue-auth"; providerId?: ProviderId; uuid: string }
   | {
       kind: "custom-provider";
@@ -1942,17 +1945,17 @@ const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
     name: "极致简洁中文",
     description: "约束各成员直接给结论和关键点，禁止寒暄和铺垫。",
-    content: t("统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。"),
+    content: "统一使用简体中文回复；直接给结论、关键依据和可执行方案，禁止客套和冗余铺垫。",
   },
   {
     name: "架构与风险评审",
     description: "从稳定性、边界情况、安全性和性能四个维度输出意见。",
-    content: t("分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。"),
+    content: "分析技术方案时优先检查边界情况、并发竞争、权限安全与资源占用，明确指出取舍与潜在风险。",
   },
   {
     name: "交叉事实核查",
     description: "要求先指出前序发言或前提中的漏洞，再补充新结论。",
-    content: t("若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。"),
+    content: "若共享上下文或前序成员发言存在矛盾、假设漏洞或遗漏，请先指出修正，再给出补充判断。",
   },
 ];
 
@@ -2138,8 +2141,6 @@ const ICON_PANEL_RIGHT_OPEN = `<svg width="15" height="15" viewBox="0 0 24 24" f
 const ICON_PANEL_RIGHT_CLOSE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/><polyline points="10 9 13 12 10 15"/></svg>`;
 const ICON_CHEVRON_DOWN = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 const ICON_CHEVRON_RIGHT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
-const ICON_COMMUNITY = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-6"/></svg>`;
-const ICON_SPONSOR = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.2-8.5C1 9.1 2.7 5 6.5 5c2.2 0 4 1.2 5.5 3 1.5-1.8 3.3-3 5.5-3C21.3 5 23 9.1 21.2 12.5 19 16.5 12 21 12 21z"/></svg>`;
 const ICON_WIN_MIN = `<svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4"><line x1="2" y1="6" x2="10" y2="6"/></svg>`;
 const ICON_WIN_MAX = `<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2.5" y="2.5" width="7" height="7" rx="0.8"/></svg>`;
 const ICON_WIN_CLOSE = `<svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>`;
@@ -4362,22 +4363,6 @@ function renderGroupAvatarGrid(
   return `<div class="wx-group-grid count-${members.length} ${sizeClass}">${cells}</div>`;
 }
 
-async function openCommunityModal(force = false): Promise<void> {
-  await setModal({ kind: "community", loading: true, data: null });
-  try {
-    const data = await invoke<CommunityQrInfo>("get_community_qr", { force });
-    if (modal.kind === "community") {
-      modal = { kind: "community", loading: false, data };
-      rerenderPreservingScroll();
-    }
-  } catch (err) {
-    if (modal.kind === "community") {
-      modal = { kind: "community", loading: false, data: null, error: String(err) };
-      rerenderPreservingScroll();
-    }
-  }
-}
-
 async function openSpecialThanksModal(force = false): Promise<void> {
   await setModal({ kind: "thanks", loading: true, data: null });
   try {
@@ -4392,9 +4377,9 @@ async function openSpecialThanksModal(force = false): Promise<void> {
         kind: "thanks",
         loading: false,
         data: {
-          title: "特别感谢",
-          subtitle: "感谢每一位赞赏与支持「叠号」的朋友",
-          footerTip: "排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。",
+          title: "Special Thanks",
+          subtitle: "Thanks to everyone who supports MuseDeck.",
+          footerTip: "",
           updatedAt: null,
           qq: [],
           wechat: [],
@@ -5838,12 +5823,6 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
                </button>`
             : ""
         }
-        <button id="community-btn" class="wx-rail-util-btn" title="${tHtml("加入 AI 交流群 · QQ 1138663613")}" type="button">
-          ${ICON_COMMUNITY}
-        </button>
-        <button id="sponsor-btn" class="wx-rail-util-btn" title="${tHtml("Token 赞助 · 支持项目持续维护")}" type="button">
-          ${ICON_SPONSOR}
-        </button>
         <button id="settings-btn" class="wx-rail-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">
           ${ICON_SETTINGS}
           ${state.globalShortcutError || updateState.result?.hasUpdate ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}
@@ -9451,7 +9430,6 @@ function renderUpdateModal(): string {
         ${bodyHtml}
         <div class="modal-footer">
           <button id="modal-cancel-btn" class="btn" type="button" ${updateState.installing ? "disabled" : ""}>${tHtml("关闭")}</button>
-          <button id="update-community-btn" class="btn" type="button">${tHtml("交流群")}</button>
           ${pageBtn}
           ${primaryBtn}
         </div>
@@ -9498,94 +9476,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   }
   if (modal.kind === "update") {
     return renderUpdateModal();
-  }
-  if (modal.kind === "community") {
-    const info = modal.data;
-    const qqQrSrc = info?.qrDataUrl || "/community-qr.jpg";
-    const wechatQrSrc = info?.wechatQrDataUrl || "/community-wechat-qr.jpg";
-    const qqQr2Src = info?.qr2DataUrl || "/community-qr-2.jpg";
-    const wechatQr2Src = info?.wechatQr2DataUrl || "/community-wechat-qr-2.jpg";
-    const groupNumber = info?.wechatId || "550964438";
-    const groupNumber2 = info?.qqGroup2 || "1138663613";
-    const telegramUrl = info?.telegramUrl || "https://t.me/+MvesIGdQFGxiODk9";
-    const qrBody = modal.loading
-      ? `<div class="community-qr-placeholder"><div class="community-spinner"></div><span>${tHtml("正在获取最新交流群二维码…")}</span></div>`
-      : `
-        <div class="community-qr-grid">
-          <div class="community-qr-item">
-            <div class="community-qr-label">${tHtml("QQ 交流 3群")}</div>
-            <div class="community-qr-frame"><img src="${escapeHtml(qqQr2Src)}" alt="${tHtml("QQ 交流 3群")}" class="community-qr-img" /></div>
-          </div>
-          <div class="community-qr-item">
-            <div class="community-qr-label">${tHtml("微信交流 3群")}</div>
-            <div class="community-qr-frame"><img src="${escapeHtml(wechatQr2Src)}" alt="${tHtml("微信交流 3群")}" class="community-qr-img" /></div>
-          </div>
-          <div class="community-qr-item">
-            <div class="community-qr-label">${tHtml("作者 QQ")}</div>
-            <div class="community-qr-frame"><img src="${escapeHtml(qqQrSrc)}" alt="${tHtml("作者 QQ")}" class="community-qr-img" /></div>
-          </div>
-          <div class="community-qr-item">
-            <div class="community-qr-label">${tHtml("作者微信")}</div>
-            <div class="community-qr-frame"><img src="${escapeHtml(wechatQrSrc)}" alt="${tHtml("作者微信")}" class="community-qr-img" /></div>
-          </div>
-        </div>
-      `;
-
-    return `
-      <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
-        <div class="modal-card community-modal-card">
-          <div class="modal-title">${escapeHtml(t(info?.title || "加入「叠号」AI交流群"))}</div>
-          <div class="modal-desc">${escapeHtml(t(info?.subtitle || "问题反馈 · 许愿新 AI 平台适配 · 交流多账号玩法"))}</div>
-          <div class="community-qr-stage">${qrBody}</div>
-          <div class="community-tip-box">${escapeHtml(t(info?.groupTip || "1/2群已满可加3群：QQ 3群 1138663613，或扫码加入微信 3群 / 添加作者 QQ 550964438 或个人微信。"))}</div>
-          <div class="community-wechat-row">
-            <span>${tHtml("QQ 3群：")}<code>${escapeHtml(groupNumber2)}</code></span>
-            <button class="btn mini-test-btn" data-copy-wechat="${escapeHtml(groupNumber2)}" type="button">${tHtml("复制群号")}</button>
-            <span>${tHtml("作者 QQ：")}<code>${escapeHtml(groupNumber)}</code></span>
-            <button id="community-copy-wechat-btn" class="btn mini-test-btn" data-copy-wechat="${escapeHtml(groupNumber)}" type="button">${tHtml("复制 QQ 号")}</button>
-          </div>
-          <div class="community-wechat-row">
-            <span>${tHtml("Telegram 群组：")}</span>
-            <button id="community-open-telegram-btn" class="btn mini-test-btn" data-telegram-url="${escapeHtml(telegramUrl)}" type="button">${tHtml("打开 Telegram 群")}</button>
-            <button id="community-copy-telegram-btn" class="btn mini-test-btn" data-copy-telegram="${escapeHtml(telegramUrl)}" type="button">${tHtml("复制链接")}</button>
-          </div>
-          ${info?.updatedAt ? `<div class="modal-hint">${tHtml("更新时间：{0}", escapeHtml(info.updatedAt))}</div>` : ""}
-          <div class="modal-footer">
-            <button id="modal-cancel-btn" class="btn" type="button">${tHtml("关闭")}</button>
-            <button id="community-open-github-btn" class="btn" data-github-url="${escapeHtml(info?.githubUrl || "https://github.com/mutz555/musedeck/discussions")}" type="button">${tHtml("GitHub 讨论区")}</button>
-            <button id="community-refresh-btn" class="btn primary" type="button" ${modal.loading ? "disabled" : ""}>${modal.loading ? t("刷新中...") : t("刷新二维码")}</button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-  if (modal.kind === "sponsor") {
-    return `
-      <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
-        <div class="modal-card sponsor-modal-card">
-          <div class="modal-title">${tHtml("Token 赞助")}</div>
-          <div class="modal-desc">${tHtml("如果「叠号」帮你省下了时间，欢迎赞助一点 AI Token 续命 ☕")}</div>
-          <div class="sponsor-qr-grid">
-            <div class="community-qr-item">
-              <div class="community-qr-label">${tHtml("微信支付")}</div>
-              <div class="community-qr-frame"><img src="/sponsor-wechat.jpg" alt="${tHtml("微信支付二维码")}" class="sponsor-qr-img" /></div>
-            </div>
-            <div class="community-qr-item">
-              <div class="community-qr-label">${tHtml("支付宝")}</div>
-              <div class="community-qr-frame"><img src="/sponsor-alipay.jpg" alt="${tHtml("支付宝二维码")}" class="sponsor-qr-img" /></div>
-            </div>
-            <div class="community-qr-item">
-              <div class="community-qr-label">${tHtml("币安支付")}</div>
-              <div class="community-qr-frame"><img src="/sponsor-binance.png" alt="${tHtml("币安支付二维码")}" class="sponsor-qr-img" /></div>
-            </div>
-          </div>
-          <div class="community-tip-box">${tHtml("开源免费、纯属自愿，感谢每一份支持！")}</div>
-          <div class="modal-footer">
-            <button id="modal-cancel-btn" class="btn primary" type="button">${tHtml("关闭")}</button>
-          </div>
-        </div>
-      </div>
-    `;
   }
   if (modal.kind === "thanks") {
     const info = modal.data;
@@ -9644,14 +9534,13 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card thanks-modal-card">
-          <div class="modal-title">♥ ${escapeHtml(t(info?.title || "特别感谢"))}</div>
-          <div class="modal-desc">${escapeHtml(t(info?.subtitle || "感谢每一位赞赏与支持「叠号」的朋友"))}</div>
+          <div class="modal-title">♥ ${escapeHtml(t(info?.title || "Special Thanks"))}</div>
+          <div class="modal-desc">${escapeHtml(t(info?.subtitle || "Thanks to everyone who supports MuseDeck."))}</div>
           ${bodyHtml}
-          <div class="community-tip-box">${escapeHtml(t(info?.footerTip || "排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。"))}</div>
+          <div class="community-tip-box">${escapeHtml(t(info?.footerTip || ""))}</div>
           ${info?.updatedAt ? `<div class="modal-hint">${tHtml("更新时间：{0}", escapeHtml(info.updatedAt))}</div>` : ""}
           <div class="modal-footer">
             <button id="modal-cancel-btn" class="btn" type="button">${tHtml("关闭")}</button>
-            <button id="thanks-open-sponsor-btn" class="btn" type="button">${tHtml("Token 赞助")}</button>
             <button id="thanks-refresh-btn" class="btn primary" type="button" ${modal.loading ? "disabled" : ""}>${modal.loading ? t("刷新中...") : t("刷新名单")}</button>
           </div>
         </div>
@@ -11429,14 +11318,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                   )
                   .join("")}
                 <div class="settings-nav-footer">
-                  <button id="settings-community-btn" class="settings-nav-link" type="button" title="${tHtml("QQ 群 1138663613 · 微信群 · Telegram 群")}">
-                    <span class="settings-nav-link-icon">${ICON_COMMUNITY}</span>
-                    <span>${tHtml("AI 交流群")}</span>
-                  </button>
-                  <button id="settings-sponsor-btn" class="settings-nav-link" type="button" title="${tHtml("微信支付 · 支付宝 · 币安支付")}">
-                    <span class="settings-nav-link-icon">${ICON_SPONSOR}</span>
-                    <span>${tHtml("Token 赞助")}</span>
-                  </button>
                   <button id="settings-update-btn" class="settings-nav-link" type="button">
                     <span class="settings-nav-link-icon">${ICON_UPDATE}</span>
                     <span>${tHtml("检查更新")}</span>
@@ -11882,7 +11763,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       `;
     } else if (kModal.tab === "skills") {
       const presetsHtml = GROUP_SKILL_PRESETS.map((p, idx) => {
-        const added = kModal.skillsDraft.some((s) => s.name === p.name);
+        const added = kModal.skillsDraft.some((s) => s.name === t(p.name));
         return `<button class="skill-preset-chip" data-add-skill-preset="${idx}" type="button" title="${escapeHtml(t(p.description))}" ${saving || added ? "disabled" : ""}>${added ? "✓" : "+"} ${escapeHtml(t(p.name))}</button>`;
       }).join("");
 
@@ -13308,7 +13189,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   if (modal.kind === "prompt-templates") {
     const tModal = modal;
     const saving = Boolean(tModal.saving);
-    const templates: PromptTemplate[] = state.promptTemplates ?? [];
+    const templates: PromptTemplate[] = (state.promptTemplates ?? []).map(localizePromptTemplate);
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card group-knowledge-modal-card">
@@ -13778,8 +13659,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       { label: state.cloudAccount?.loggedIn ? t("管理叠号账号与设备") : t("登录 / 注册叠号账号"), tag: t("账号"), action: "open-account" },
       { label: t("打开外观与毛玻璃设置"), tag: t("设置"), action: "open-appearance" },
       { label: t("切换浅色 / 深色主题"), tag: t("主题"), action: "cycle-theme" },
-      { label: t("加入 AI 交流群"), tag: t("社区"), action: "open-community" },
-      { label: t("Token 赞助支持"), tag: t("赞赏"), action: "open-sponsor" },
     ];
     for (const qc of quickCmds) {
       if (!q || qc.label.toLowerCase().includes(q)) {
@@ -15101,22 +14980,6 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
               <span class="me-cell-label">${tHtml("检查更新")}</span>
             </span>
             ${hasUpdate ? `<span class="me-update-badge">v${escapeHtml(updateState.result!.latestVersion)}</span>` : ""}
-            <span class="me-cell-arrow">›</span>
-          </button>
-          <button id="community-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${ICON_COMMUNITY}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("AI 交流群")}</span>
-              <span class="me-cell-sub">${tHtml("QQ 群 1138663613 · 微信群 · Telegram 群")}</span>
-            </span>
-            <span class="me-cell-arrow">›</span>
-          </button>
-          <button id="sponsor-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${ICON_SPONSOR}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("Token 赞助")}</span>
-              <span class="me-cell-sub">${tHtml("微信支付 · 支付宝 · 币安支付")}</span>
-            </span>
             <span class="me-cell-arrow">›</span>
           </button>
         </div>
@@ -20682,24 +20545,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     rerenderPreservingScroll();
   });
 
-  document.querySelector("#community-btn")?.addEventListener("click", () => {
-    if (modal.kind !== "none") return;
-    void openCommunityModal(false);
-  });
-
-  document.querySelector("#sponsor-btn")?.addEventListener("click", () => {
-    if (modal.kind !== "none") return;
-    void setModal({ kind: "sponsor" });
-  });
-
-  document.querySelector("#settings-community-btn")?.addEventListener("click", () => {
-    void openCommunityModal(false);
-  });
-
-  document.querySelector("#settings-sponsor-btn")?.addEventListener("click", () => {
-    void setModal({ kind: "sponsor" });
-  });
-
   document.querySelector("#settings-update-btn")?.addEventListener("click", async () => {
     await setModal({ kind: "update" });
     const stale =
@@ -20707,16 +20552,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       (!updateState.result.hasUpdate && Date.now() - updateState.lastCheckedAt > 5 * 60 * 1000);
     if (stale && !updateState.checking && !updateState.installing) {
       await runCheckForUpdates(false);
-    }
-  });
-
-  document.querySelector("#update-community-btn")?.addEventListener("click", () => {
-    void openCommunityModal(false);
-  });
-
-  document.querySelector("#community-refresh-btn")?.addEventListener("click", () => {
-    if (modal.kind === "community" && !modal.loading) {
-      void openCommunityModal(true);
     }
   });
 
@@ -20729,10 +20564,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     if (modal.kind === "thanks" && !modal.loading) {
       void openSpecialThanksModal(true);
     }
-  });
-
-  document.querySelector("#thanks-open-sponsor-btn")?.addEventListener("click", () => {
-    void setModal({ kind: "sponsor" });
   });
 
   document.querySelector("#topbar-computer-control-btn")?.addEventListener("click", (ev) => {
@@ -21141,32 +20972,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
     });
   }
-
-  document.querySelectorAll<HTMLButtonElement>("[data-copy-wechat]").forEach((btn) => {
-    btn.addEventListener("click", (ev) => {
-      const target = ev.currentTarget as HTMLButtonElement;
-      const wechatId = target.dataset.copyWechat ?? "";
-      void copyTextWithFlash(wechatId, target, t("已复制群号"));
-    });
-  });
-
-  document.querySelector("#community-copy-telegram-btn")?.addEventListener("click", (ev) => {
-    const btn = ev.currentTarget as HTMLButtonElement;
-    const telegramUrl = btn.dataset.copyTelegram ?? "";
-    void copyTextWithFlash(telegramUrl, btn, t("已复制链接"));
-  });
-
-  document.querySelector("#community-open-telegram-btn")?.addEventListener("click", async (ev) => {
-    const url = (ev.currentTarget as HTMLButtonElement).dataset.telegramUrl;
-    if (!url) return;
-    await invoke("open_external_url", { url }).catch(() => {});
-  });
-
-  document.querySelector("#community-open-github-btn")?.addEventListener("click", async (ev) => {
-    const url = (ev.currentTarget as HTMLButtonElement).dataset.githubUrl;
-    if (!url) return;
-    await invoke("open_external_url", { url }).catch(() => {});
-  });
 
   document.querySelectorAll<HTMLElement>("[data-wx-drag]").forEach((el) => {
     el.addEventListener("mousedown", (ev) => {
@@ -22368,7 +22173,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     menuEl: HTMLElement | null,
     onDraftChange: (nextVal: string) => void
   ): { isOpen: () => boolean; handleKeyDown: (ev: KeyboardEvent) => boolean } => {
-    const templates = state.promptTemplates ?? [];
+    const templates = (state.promptTemplates ?? []).map(localizePromptTemplate);
     let activeStart = -1;
     let activeIdx = 0;
     let filtered: PromptTemplate[] = [];
@@ -27644,7 +27449,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const idx = Number(btn.dataset.addSkillPreset ?? "-1");
       const preset = GROUP_SKILL_PRESETS[idx];
       if (!preset) return;
-      if (modal.skillsDraft.some((s) => s.name === preset.name)) return;
+      if (modal.skillsDraft.some((s) => s.name === t(preset.name))) return;
       if (modal.skillsDraft.length >= 30) {
         modal.error = t("单个群聊最多支持 30 个共享技能");
         render();
@@ -27652,9 +27457,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       }
       modal.skillsDraft.push({
         id: `skill_${Date.now()}_${idx}`,
-        name: preset.name,
-        description: preset.description,
-        content: preset.content,
+        name: t(preset.name),
+        description: t(preset.description),
+        content: t(preset.content),
         enabled: true,
       });
       modal.error = undefined;
@@ -29974,10 +29779,11 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       if (modal.kind !== "prompt-templates" || modal.saving) return;
       const tpl = (state.promptTemplates ?? []).find((t) => t.id === btn.dataset.editTplId);
       if (!tpl) return;
-      modal.editingId = tpl.id;
-      modal.shortcutDraft = tpl.shortcut;
-      modal.titleDraft = tpl.title;
-      modal.contentDraft = tpl.content;
+      const localizedTpl = localizePromptTemplate(tpl);
+      modal.editingId = localizedTpl.id;
+      modal.shortcutDraft = localizedTpl.shortcut;
+      modal.titleDraft = localizedTpl.title;
+      modal.contentDraft = localizedTpl.content;
       modal.error = undefined;
       render();
     });
@@ -30016,11 +29822,23 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     cur.error = undefined;
     render();
     try {
+      let saveTitle = cur.titleDraft.trim();
+      let saveContent = cur.contentDraft.trim();
+      // Template bawaan ditampilkan dalam bahasa aktif; jika tidak diubah, simpan
+      // teks sumber (Mandarin) agar tetap ikut bahasa aktif saat diganti.
+      const builtinOriginal = cur.editingId
+        ? (state.promptTemplates ?? []).find((item) => item.id === cur.editingId)
+        : undefined;
+      if (builtinOriginal) {
+        const localized = localizePromptTemplate(builtinOriginal);
+        if (saveTitle === localized.title) saveTitle = builtinOriginal.title;
+        if (saveContent === localized.content) saveContent = builtinOriginal.content;
+      }
       snapshot = await invoke<ManagerSnapshot>("save_prompt_template", {
         id: cur.editingId,
         shortcut: cur.shortcutDraft.trim(),
-        title: cur.titleDraft.trim(),
-        content: cur.contentDraft.trim(),
+        title: saveTitle,
+        content: saveContent,
       });
       if (modal === cur) {
         cur.editingId = null;
@@ -30241,11 +30059,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         await openSettingsModal("appearance");
       } else if (act === "cycle-theme") {
         cycleThemeMode();
-      } else if (act === "open-community") {
-        await openCommunityModal(false);
-      } else if (act === "open-sponsor") {
-        await setModal({ kind: "sponsor" });
-      } else if (act && snapshot && !isMobilePlatform(snapshot.platform)) {
+            } else if (act && snapshot && !isMobilePlatform(snapshot.platform)) {
         const extCtx = buildDesktopExtensionContext(snapshot);
         for (const ext of getDesktopExtensions()) {
           if (await ext.handleCommandAction?.(act, payload, extCtx)) {

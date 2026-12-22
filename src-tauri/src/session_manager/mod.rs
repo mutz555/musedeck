@@ -32,9 +32,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
+
+const UI_LANG_ZH: u8 = 0;
+const UI_LANG_EN: u8 = 1;
+const UI_LANG_ID: u8 = 2;
 use tokio::sync::Mutex;
 use url::Url;
 use uuid::Uuid;
@@ -1113,7 +1117,7 @@ pub struct SessionManager {
   ui_zoom_percent: AtomicU16,
   protocol_capture: AtomicBool,
   main_window_focused: AtomicBool,
-  ui_english: AtomicBool,
+  ui_language: AtomicU8,
   notification_seq: std::sync::atomic::AtomicI32,
   notification_targets: std::sync::Mutex<HashMap<i32, NotificationClickTarget>>,
   alerted_account_states: std::sync::Mutex<HashSet<(AccountKey, String)>>,
@@ -1295,7 +1299,7 @@ impl SessionManager {
       ui_zoom_percent: AtomicU16::new(initial_ui_zoom),
       protocol_capture: AtomicBool::new(false),
       main_window_focused: AtomicBool::new(true),
-      ui_english: AtomicBool::new(false),
+      ui_language: AtomicU8::new(UI_LANG_ZH),
       notification_seq: std::sync::atomic::AtomicI32::new(100),
       notification_targets: std::sync::Mutex::new(HashMap::new()),
       alerted_account_states: std::sync::Mutex::new(HashSet::new()),
@@ -2008,7 +2012,11 @@ impl SessionManager {
               .and_then(|v| v.as_str())
               .map(str::trim)
               .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| mgr.notification_text("网页会话收到新回复", "New reply in the web session"))
+              .unwrap_or_else(|| mgr.notification_text(
+              "网页会话收到新回复",
+              "New reply in the web session",
+              "Balasan baru di sesi web",
+            ))
               .to_string();
             mgr
               .notify_ai_reply(
@@ -2040,24 +2048,47 @@ impl SessionManager {
     self.main_window_focused.store(focused, Ordering::SeqCst);
   }
 
-  pub fn set_ui_language(&self, english: bool) {
-    self.ui_english.store(english, Ordering::Relaxed);
+  pub fn set_ui_language(&self, language: &str) {
+    let code = match language {
+      "en" => UI_LANG_EN,
+      "id" => UI_LANG_ID,
+      _ => UI_LANG_ZH,
+    };
+    self.ui_language.store(code, Ordering::Relaxed);
   }
 
-  fn notification_text<'a>(&self, chinese: &'a str, english: &'a str) -> &'a str {
-    if self.ui_english.load(Ordering::Relaxed) { english } else { chinese }
+  pub(crate) fn ui_language_code(&self) -> u8 {
+    self.ui_language.load(Ordering::Relaxed)
+  }
+
+  pub(crate) fn ui_language_str(&self) -> &'static str {
+    match self.ui_language_code() {
+      UI_LANG_EN => "en",
+      UI_LANG_ID => "id",
+      _ => "zh-CN",
+    }
+  }
+
+  fn notification_text<'a>(&self, chinese: &'a str, english: &'a str, indonesian: &'a str) -> &'a str {
+    match self.ui_language_code() {
+      UI_LANG_EN => english,
+      UI_LANG_ID => indonesian,
+      _ => chinese,
+    }
   }
 
   #[cfg_attr(not(has_local_extensions), allow(dead_code))]
-  pub(crate) fn format_notification_preview(content: &str, has_media: bool, english: bool) -> String {
+  pub(crate) fn format_notification_preview(content: &str, has_media: bool, language: &str) -> String {
     let collapsed = content.split_whitespace().collect::<Vec<_>>().join(" ");
     let trimmed = collapsed.trim();
     if trimmed.is_empty() {
-      return match (has_media, english) {
-        (true, true) => "[Image or attachment received]",
-        (false, true) => "New reply received",
-        (true, false) => "[收到图片/附件回复]",
-        (false, false) => "收到新回复",
+      return match (has_media, language) {
+        (true, "en") => "[Image or attachment received]",
+        (false, "en") => "New reply received",
+        (true, "id") => "[Balasan berisi gambar/lampiran diterima]",
+        (false, "id") => "Balasan baru diterima",
+        (true, _) => "[收到图片/附件回复]",
+        (false, _) => "收到新回复",
       }.to_string();
     }
     let mut chars = trimmed.chars();
@@ -2272,6 +2303,7 @@ impl SessionManager {
           self.notification_text(
             "登录态已失效，请在看板中重新登录或切换其他可用账号",
             "Your session has expired. Sign in again or switch to another account.",
+            "Sesi masuk sudah kedaluwarsa. Masuk kembali di dasbor atau beralih ke akun lain yang tersedia.",
           ),
         )
         .await;
@@ -2291,6 +2323,7 @@ impl SessionManager {
           self.notification_text(
             "当前账号额度已耗尽，建议在看板中一键切换到其他可用账号",
             "This account has reached its usage limit. Switch to another account.",
+            "Kuota akun ini sudah habis. Disarankan beralih ke akun lain yang tersedia lewat dasbor dengan sekali klik.",
           ),
         )
         .await;
@@ -2305,11 +2338,13 @@ impl SessionManager {
           self.notification_text(
             "Cookie 已过期，请及时刷新或重新登录",
             "Your cookies have expired. Refresh or sign in again.",
+            "Cookie sudah kedaluwarsa. Segarkan atau masuk kembali sekarang.",
           )
         } else {
           self.notification_text(
             "Cookie 将在 24 小时内过期，建议提前续签",
             "Your cookies expire within 24 hours.",
+            "Cookie akan kedaluwarsa dalam 24 jam; sebaiknya perbarui lebih awal.",
           )
         };
         self
@@ -2338,16 +2373,34 @@ impl SessionManager {
       return Err(self.notification_text(
         "请至少开启「系统弹窗通知」或「提示音」中的一项",
         "Enable system notifications or a notification sound.",
+        "Aktifkan setidaknya salah satu: \"Notifikasi pop-up sistem\" atau \"Suara peringatan\".",
       ).to_string());
     }
-    let title = self.notification_text("叠号 · 通知测试", "叠号 · Test notification");
-    let body = self.notification_text("AI 回复通知已启用", "AI reply notifications are enabled.");
+    let title = self.notification_text(
+      "叠号 · 通知测试",
+      "MuseDeck · Test notification",
+      "MuseDeck · Uji notifikasi",
+    );
+    let body = self.notification_text(
+      "AI 回复通知已启用",
+      "AI reply notifications are enabled.",
+      "Notifikasi balasan AI sudah aktif.",
+    );
     let permission_error = self.notification_text(
       "系统通知权限未授予，请在系统设置中允许「叠号」发送通知",
-      "Allow notifications for 叠号 in your system settings.",
+      "Allow notifications for MuseDeck in your system settings.",
+      "Izin notifikasi sistem belum diberikan; izinkan MuseDeck mengirim notifikasi di pengaturan sistem.",
     );
-    let send_error = self.notification_text("发送测试通知失败", "Failed to send test notification");
-    let task_error = self.notification_text("通知任务异常", "Notification task failed");
+    let send_error = self.notification_text(
+      "发送测试通知失败",
+      "Failed to send test notification",
+      "Gagal mengirim notifikasi uji",
+    );
+    let task_error = self.notification_text(
+      "通知任务异常",
+      "Notification task failed",
+      "Tugas notifikasi bermasalah",
+    );
     let payload = AiReplyNotificationPayload {
       kind: "test".to_string(),
       title: title.to_string(),
@@ -4194,11 +4247,7 @@ impl SessionManager {
       let pro = is_official
         && acct.plan.eq_ignore_ascii_case("pro")
         && (acct.plan_expires_at_ms == 0 || acct.plan_expires_at_ms > now_ms());
-      let loc = if self.ui_english.load(Ordering::Relaxed) {
-        "en"
-      } else {
-        "zh-CN"
-      };
+      let loc = self.ui_language_str();
       (tok, pro, loc)
     };
     let _ = crate::observability::flush_telemetry_once(

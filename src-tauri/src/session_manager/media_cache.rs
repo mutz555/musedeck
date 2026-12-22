@@ -1574,7 +1574,7 @@ impl SessionManager {
                   let preview = Self::format_notification_preview(
                     &clean_text,
                     has_media_only,
-                    mgr.ui_english.load(Ordering::Relaxed),
+                    mgr.ui_language_str(),
                   );
                   notify_info = Some((format!("Dot · {alias}"), preview));
                 }

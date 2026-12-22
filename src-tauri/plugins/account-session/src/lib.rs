@@ -175,13 +175,18 @@ pub async fn subscribe_events(
 }
 
 #[cfg(mobile)]
-pub async fn set_ui_language(app: &AppHandle, english: bool) -> Result<(), String> {
+pub async fn set_ui_language(app: &AppHandle, language: &str) -> Result<(), String> {
   let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  // iOS hanya mengenal bendera `english` (tidak ada kamus Indonesia);
+  // Android membaca `language` tiga nilai dan tetap kompatibel dengan `english`.
   bridge
     .0
     .run_mobile_plugin_async::<serde_json::Value>(
       "setUiLanguage",
-      serde_json::json!({ "english": english }),
+      serde_json::json!({
+        "english": language != "zh-CN",
+        "language": language,
+      }),
     )
     .await
     .map(|_| ())

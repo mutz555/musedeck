@@ -1293,7 +1293,7 @@ impl SessionManager {
                 .unwrap_or(0);
               if m.created_at_ms == 0 || m.created_at_ms + 5_000 >= prev_user_ts {
                 let preview = Self::format_notification_preview(
-                  &clean_text, !media.is_empty(), self.ui_english.load(Ordering::Relaxed),
+                  &clean_text, !media.is_empty(), self.ui_language_str(),
                 );
                 if !clean_text.is_empty() || !media.is_empty() {
                   notify_msg = Some((format!("Cue · {alias}"), preview));
@@ -1316,7 +1316,7 @@ impl SessionManager {
             && (!clean_text.is_empty() || !media.is_empty())
           {
             let preview = Self::format_notification_preview(
-              &clean_text, !media.is_empty(), self.ui_english.load(Ordering::Relaxed),
+              &clean_text, !media.is_empty(), self.ui_language_str(),
             );
             notify_msg = Some((format!("Cue · {alias}"), preview));
           }
@@ -2716,6 +2716,27 @@ impl SessionManager {
   }
 
   pub(super) fn format_dot_oauth_callback_html(ok: bool, title: &str, detail: &str) -> String {
+    // Callback dibuka di browser sistem yang tidak membaca bahasa UI aplikasi;
+    // ikuti bahasa aktif aplikasi agar halaman konfirmasi tidak selalu Mandarin.
+    let callback_lang = crate::platform::CALLBACK_PAGE_LANG.load(Ordering::Relaxed);
+    let title = match (callback_lang, title) {
+      (1, "OpenAI 授权未完成") => "OpenAI authorization not completed",
+      (1, "授权校验失败") => "Authorization verification failed",
+      (1, "授权成功，可关闭此标签页") => "Authorization successful; you may close this tab",
+      (1, "换取登录凭据失败") => "Failed to exchange login credentials",
+      (2, "OpenAI 授权未完成") => "Otorisasi OpenAI belum selesai",
+      (2, "授权校验失败") => "Verifikasi otorisasi gagal",
+      (2, "授权成功，可关闭此标签页") => "Otorisasi berhasil; tab ini dapat ditutup",
+      (2, "换取登录凭据失败") => "Gagal menukar kredensial login",
+      (_, other) => other,
+    };
+    let detail = match (callback_lang, detail) {
+      (1, "回调缺少授权码或 state 不匹配，请返回「叠号」重新发起登录。") => "The callback is missing an authorization code or the state does not match; return to MuseDeck and start login again.",
+      (1, "已完成 ChatGPT Dot 凭据同步，请返回「叠号」继续对话。") => "ChatGPT Dot credentials synced; return to MuseDeck to continue chatting.",
+      (2, "回调缺少授权码或 state 不匹配，请返回「叠号」重新发起登录。") => "Callback tidak memiliki kode otorisasi atau state tidak cocok; kembali ke MuseDeck untuk memulai login lagi.",
+      (2, "已完成 ChatGPT Dot 凭据同步，请返回「叠号」继续对话。") => "Sinkronisasi kredensial ChatGPT Dot selesai; kembali ke MuseDeck untuk melanjutkan percakapan.",
+      (_, other) => other,
+    };
     let accent = if ok { "#10a37f" } else { "#ef4444" };
     let safe_title = title
       .replace('&', "&amp;")

@@ -1,5 +1,11 @@
 import { english } from "./locales/en";
 import { indonesian } from "./locales/id";
+import {
+  BACKEND_EXACT_EN as BACKEND_GENERATED_EXACT_EN,
+  BACKEND_EXACT_ID as BACKEND_GENERATED_EXACT_ID,
+  BACKEND_TEMPLATES_EN,
+  BACKEND_TEMPLATES_ID,
+} from "./locales/backend";
 
 export type AppLanguage = "zh-CN" | "en" | "id";
 
@@ -65,12 +71,18 @@ function lookupTranslation(source: string): string | undefined {
 }
 
 export function t(source: string, ...values: MessageValue[]): string {
-  const message = lookupTranslation(source) ?? source;
+  let message = lookupTranslation(source);
+  if (message === undefined) {
+    message = language === "zh-CN" ? source : translateBackendWithFallback(source, 0) ?? source;
+  }
   return interpolate(message, values);
 }
 
 export function tHtml(source: string, ...values: MessageValue[]): string {
-  const translated = lookupTranslation(source);
+  let translated = lookupTranslation(source);
+  if (translated === undefined && language !== "zh-CN") {
+    translated = translateBackendWithFallback(source, 0) ?? undefined;
+  }
   const message = translated !== undefined ? escapeHtml(translated) : source;
   return interpolate(message, values);
 }
@@ -971,40 +983,207 @@ const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[])
   [/^已将\s*(\d+)\s*个账号切回网页端模式$/, (_, n) => `Switched ${n} accounts back to web view mode`],
 ];
 
+type BackendTemplateMatcher = {
+  regex: RegExp;
+  outputParts: Array<{ literal: string } | { capture: number }>;
+};
+
+type BackendMatcherBundle = {
+  exact: Readonly<Record<string, string>>;
+  handcraftedExact: Readonly<Record<string, string>>;
+  handcraftedRules: ReadonlyArray<readonly [RegExp, (...args: string[]) => string]>;
+  dict: Readonly<Record<string, string>>;
+  index: Map<string, BackendTemplateMatcher[]>;
+  wildcard: BackendTemplateMatcher[];
+  cache: Map<string, string>;
+};
+
+const BACKEND_TOKEN_RE = /\{\{[^{}]*\}\}|\{[^{}]*\}/g;
+
+function isBackendToken(token: string): boolean {
+  if (token.startsWith("{{")) return false;
+  const inner = token.slice(1, -1);
+  return inner === "" || /^[A-Za-z_][A-Za-z0-9_]*(?::[^{}]*)?$/.test(inner) || /^\d+(?::[^{}]*)?$/.test(inner);
+}
+
+function splitBackendTemplate(value: string): Array<{ kind: "literal"; text: string } | { kind: "token"; text: string }> {
+  const parts: Array<{ kind: "literal"; text: string } | { kind: "token"; text: string }> = [];
+  let last = 0;
+  BACKEND_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = BACKEND_TOKEN_RE.exec(value))) {
+    const token = match[0];
+    if (!isBackendToken(token)) continue;
+    if (match.index > last) {
+      parts.push({ kind: "literal", text: value.slice(last, match.index) });
+    }
+    parts.push({ kind: "token", text: token });
+    last = match.index + token.length;
+  }
+  if (last < value.length) {
+    parts.push({ kind: "literal", text: value.slice(last) });
+  }
+  return parts;
+}
+
+function escapeRegexLiteral(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function compileBackendTemplates(
+  rows: ReadonlyArray<readonly [string, string]>,
+): { index: Map<string, BackendTemplateMatcher[]>; wildcard: BackendTemplateMatcher[] } {
+  const index = new Map<string, BackendTemplateMatcher[]>();
+  const wildcard: BackendTemplateMatcher[] = [];
+  for (const [source, translation] of rows) {
+    const sourceParts = splitBackendTemplate(source);
+    const outputParts = splitBackendTemplate(translation);
+    let regexSource = "^";
+    let captureCount = 0;
+    for (const part of sourceParts) {
+      if (part.kind === "literal") regexSource += escapeRegexLiteral(part.text);
+      else regexSource += "([\\s\\S]*?)";
+      if (part.kind === "token") captureCount += 1;
+    }
+    regexSource += "$";
+    let regex: RegExp;
+    try {
+      regex = new RegExp(regexSource);
+    } catch {
+      continue;
+    }
+    let captureIndex = 0;
+    const compiledOutput: BackendTemplateMatcher["outputParts"] = [];
+    for (const part of outputParts) {
+      if (part.kind === "literal") compiledOutput.push({ literal: part.text });
+      else {
+        if (captureIndex < captureCount) compiledOutput.push({ capture: captureIndex });
+        else compiledOutput.push({ literal: part.text });
+        captureIndex += 1;
+      }
+    }
+    const matcher: BackendTemplateMatcher = { regex, outputParts: compiledOutput };
+    const first = sourceParts[0];
+    if (first && first.kind === "literal" && first.text.length > 0) {
+      const key = first.text[0];
+      const bucket = index.get(key);
+      if (bucket) bucket.push(matcher);
+      else index.set(key, [matcher]);
+    } else {
+      wildcard.push(matcher);
+    }
+  }
+  return { index, wildcard };
+}
+
+let backendBundles: Partial<Record<AppLanguage, BackendMatcherBundle>> = {};
+
+function getBackendBundle(lang: "id" | "en"): BackendMatcherBundle {
+  const existing = backendBundles[lang];
+  if (existing) return existing;
+  const templates = lang === "id" ? BACKEND_TEMPLATES_ID : BACKEND_TEMPLATES_EN;
+  const compiled = compileBackendTemplates(templates);
+  const bundle: BackendMatcherBundle = {
+    exact: lang === "id" ? BACKEND_GENERATED_EXACT_ID : BACKEND_GENERATED_EXACT_EN,
+    handcraftedExact: lang === "id" ? BACKEND_EXACT_ID : BACKEND_EXACT_EN,
+    handcraftedRules: lang === "id" ? BACKEND_PATTERN_RULES_ID : BACKEND_PATTERN_RULES,
+    dict: lang === "id" ? translations.id : translations.en,
+    index: compiled.index,
+    wildcard: compiled.wildcard,
+    cache: new Map<string, string>(),
+  };
+  backendBundles[lang] = bundle;
+  return bundle;
+}
+
+function applyBackendTemplates(
+  trimmed: string,
+  bundle: BackendMatcherBundle,
+  depth: number,
+): string | null {
+  const firstChar = trimmed[0];
+  const candidates: BackendTemplateMatcher[] = [];
+  const bucket = firstChar ? bundle.index.get(firstChar) : undefined;
+  if (bucket) {
+    for (const matcher of bucket) candidates.push(matcher);
+  }
+  for (const matcher of bundle.wildcard) candidates.push(matcher);
+  for (const matcher of candidates) {
+    const match = matcher.regex.exec(trimmed);
+    if (!match) continue;
+    let output = "";
+    for (const part of matcher.outputParts) {
+      if ("literal" in part) {
+        output += part.literal;
+      } else {
+        const captured = match[part.capture + 1] ?? "";
+        output += depth < 4 && captured && CJK_RE.test(captured)
+          ? translateBackendWithFallback(captured, depth + 1) ?? captured
+          : captured;
+      }
+    }
+    return output;
+  }
+  return null;
+}
+
+function translateBackendCore(input: string, depth: number): string | null {
+  if (!input.trim()) return null;
+  const bundle = getBackendBundle(language as "id" | "en");
+  const cached = bundle.cache.get(input);
+  if (cached !== undefined) return cached;
+  const trimmed = input.trim();
+  let result: string | null = null;
+  if (Object.hasOwn(bundle.dict, input)) {
+    result = bundle.dict[input];
+  } else if (Object.hasOwn(bundle.handcraftedExact, input)) {
+    result = bundle.handcraftedExact[input];
+  } else if (Object.hasOwn(bundle.exact, input)) {
+    result = bundle.exact[input];
+  } else if (Object.hasOwn(bundle.dict, trimmed)) {
+    result = bundle.dict[trimmed];
+  } else if (Object.hasOwn(bundle.handcraftedExact, trimmed)) {
+    result = bundle.handcraftedExact[trimmed];
+  } else if (Object.hasOwn(bundle.exact, trimmed)) {
+    result = bundle.exact[trimmed];
+  } else {
+    result = applyBackendTemplates(trimmed, bundle, depth);
+    if (result === null && input !== trimmed) {
+      result = applyBackendTemplates(input, bundle, depth);
+    }
+  }
+  if (result === null) {
+    for (const [re, formatter] of bundle.handcraftedRules) {
+      const match = trimmed.match(re);
+      if (match) {
+        result = formatter(...match);
+        break;
+      }
+    }
+  }
+  if (result === null) return null;
+  if (bundle.cache.size > 8000) bundle.cache.clear();
+  bundle.cache.set(input, result);
+  return result;
+}
+
+function translateBackendWithFallback(input: string, depth: number): string | null {
+  const direct = translateBackendCore(input, depth);
+  if (direct !== null) return direct;
+  // Pesan sering dibungkus spasi/baris baru di sekitar teks inti (mis. log multi-baris).
+  const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(input);
+  if (!match) return null;
+  const [, lead, core, trail] = match;
+  if (!core || core === input) return null;
+  const translated = translateBackendCore(core, depth);
+  return translated !== null ? `${lead}${translated}${trail}` : null;
+}
+
 export function tBackend(source: string): string {
   if (language === "zh-CN" || !source || !CJK_RE.test(source)) {
     return source;
   }
-  const trimmed = source.trim();
-  if (language === "id") {
-    const translated = lookupTranslation(trimmed);
-    if (translated !== undefined) {
-      return translated;
-    }
-    if (Object.hasOwn(BACKEND_EXACT_ID, trimmed)) {
-      return BACKEND_EXACT_ID[trimmed];
-    }
-    for (const [re, formatter] of BACKEND_PATTERN_RULES_ID) {
-      const match = trimmed.match(re);
-      if (match) {
-        return formatter(...match);
-      }
-    }
-    return source;
-  }
-  if (Object.hasOwn(translations.en, trimmed)) {
-    return translations.en[trimmed];
-  }
-  if (Object.hasOwn(BACKEND_EXACT_EN, trimmed)) {
-    return BACKEND_EXACT_EN[trimmed];
-  }
-  for (const [re, formatter] of BACKEND_PATTERN_RULES) {
-    const match = trimmed.match(re);
-    if (match) {
-      return formatter(...match);
-    }
-  }
-  return source;
+  return translateBackendWithFallback(source, 0) ?? source;
 }
 
 export function tError(err: unknown): string {

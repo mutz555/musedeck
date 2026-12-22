@@ -125,7 +125,6 @@
     "allow-reset-site-adapter-overrides",
     "allow-check-for-updates",
     "allow-download-and-install-update",
-    "allow-get-community-qr",
     "allow-get-special-thanks",
     "allow-get-sponsors",
     "allow-get-current-lottery",

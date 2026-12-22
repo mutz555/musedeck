@@ -1292,7 +1292,7 @@ impl SessionManager {
         && has_content
       {
         let preview = Self::format_notification_preview(
-          &msg.content, !msg.media.is_empty(), self.ui_english.load(Ordering::Relaxed),
+          &msg.content, !msg.media.is_empty(), self.ui_language_str(),
         );
         Some((format!("{provider_label} · {display_alias}"), preview))
       } else {

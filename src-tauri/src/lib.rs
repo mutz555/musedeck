@@ -1354,20 +1354,31 @@ async fn set_app_language(
   if webview.label() != "manager" {
     return Err("Only the account manager can change the app language".to_string());
   }
-  // String native (Rust/Kotlin) masih dwibahasa zh/en; "id" memakai jalur Inggris.
-  let english = match language.as_str() {
-    "en" | "id" => true,
-    "zh-CN" => false,
+  match language.as_str() {
+    "id" | "en" | "zh-CN" => {}
     _ => return Err("Unsupported app language".to_string()),
-  };
-  app.state::<Arc<SessionManager>>().set_ui_language(english);
+  }
+  app.state::<Arc<SessionManager>>().set_ui_language(&language);
+  platform::set_callback_language(&language);
 
   #[cfg(desktop)]
   {
-    let (toggle, quit, tooltip) = if english {
-      ("Show / Hide Window", "Quit 叠号", "叠号 · AI Account Manager")
-    } else {
-      ("显示 / 隐藏窗口", "退出叠号", "叠号 · AI 助手账号切换器")
+    let (toggle, quit, tooltip) = match language.as_str() {
+      "id" => (
+        "Tampilkan / Sembunyikan Jendela",
+        "Keluar dari MuseDeck",
+        "MuseDeck · Pengelola Akun AI",
+      ),
+      "en" => (
+        "Show / Hide Window",
+        "Quit MuseDeck",
+        "MuseDeck · AI Account Manager",
+      ),
+      _ => (
+        "显示 / 隐藏窗口",
+        "退出叠号",
+        "叠号 · AI 助手账号切换器",
+      ),
     };
     let items = app.state::<TrayItems>();
     items.toggle.set_text(toggle).map_err(|err| err.to_string())?;
@@ -1378,7 +1389,7 @@ async fn set_app_language(
   }
 
   #[cfg(mobile)]
-  platform::mobile::set_ui_language(&app, english).await?;
+  platform::mobile::set_ui_language(&app, language.as_str()).await?;
 
   Ok(())
 }
@@ -3573,11 +3584,6 @@ async fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn get_community_qr(force: Option<bool>) -> Result<updater::CommunityQrInfo, String> {
-  updater::fetch_community_qr(force.unwrap_or(false)).await
-}
-
-#[tauri::command]
 async fn get_special_thanks(force: Option<bool>) -> Result<updater::SpecialThanksInfo, String> {
   updater::fetch_special_thanks(force.unwrap_or(false)).await
 }
@@ -4408,7 +4414,6 @@ pub fn run() {
       reset_site_adapter_overrides,
       check_for_updates,
       download_and_install_update,
-      get_community_qr,
       get_special_thanks,
       get_sponsors,
       get_current_lottery,
