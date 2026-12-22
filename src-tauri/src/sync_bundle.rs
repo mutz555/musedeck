@@ -1,4 +1,4 @@
-use crate::platform::ImportedCookieSpec;
+﻿use crate::platform::ImportedCookieSpec;
 use crate::storage::{
   now_ms, AccountRecord, BrowserBridgeConfig, CloudSyncProvider, ComputerUseSettings,
   CueDirectChatRecord, CustomProviderRecord, ExternalAgentRecord, GroupChatRecord,
@@ -2628,7 +2628,7 @@ mod tests {
     assert!(normalize_cloudflare_slot_target("https://sync.example.workers.dev", "bad/slot", "12345678").is_err());
 
     assert_eq!(
-      normalize_github_gist_id("https://gist.github.com/ldjx7/0123456789abcdef0123456789abcdef")
+      normalize_github_gist_id("https://gist.github.com/example/0123456789abcdef0123456789abcdef")
         .unwrap()
         .as_deref(),
       Some("0123456789abcdef0123456789abcdef")
@@ -2728,3 +2728,4 @@ mod tests {
     assert!(validate_github_gist_raw_url("https://evil.example.com/raw").is_err());
   }
 }
+

@@ -1,4 +1,4 @@
-use diehao_sync_server::{build_router, AppState, RegisterMode, ServerConfig};
+use musedeck_sync_server::{build_router, AppState, RegisterMode, ServerConfig};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

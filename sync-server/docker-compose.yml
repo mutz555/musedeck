@@ -1,8 +1,7 @@
 services:
-  diehao-sync:
-    image: ghcr.io/ldjx7/diehao-sync-server:latest
-    # build: .
-    container_name: diehao-sync-server
+  musedeck-sync:
+    build: .
+    container_name: musedeck-sync-server
     restart: unless-stopped
     ports:
       - "8787:8787"
