@@ -1572,6 +1572,7 @@ impl SessionManager {
   }
 
   #[cfg(desktop)]
+  #[allow(dead_code)]
   fn is_trusted_storage_or_cdn_host(url: &Url) -> bool {
     let Some(host) = url.host_str().map(|h| h.to_ascii_lowercase()) else {
       return false;
@@ -1652,10 +1653,14 @@ impl SessionManager {
       return true;
     }
     let path_low = url.path().to_ascii_lowercase();
+    if path_low.contains("/fs/raw/") || path_low.contains("/media/raw/") {
+      return true;
+    }
     [
-      ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".m4v", ".webm", ".mov", ".mkv", ".avi",
-      ".mp3", ".wav", ".m4a", ".pdf", ".zip", ".tar", ".gz", ".7z", ".rar", ".csv", ".tsv",
-      ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".epub",
+      ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".bmp", ".ico", ".mp4", ".m4v", ".webm", ".mov",
+      ".mkv", ".avi", ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".pdf", ".zip", ".tar", ".gz", ".tgz",
+      ".7z", ".rar", ".csv", ".tsv", ".txt", ".md", ".json", ".xml", ".yaml", ".yml", ".log",
+      ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt", ".epub", ".apk",
     ]
     .iter()
     .any(|ext| path_low.ends_with(ext))
@@ -1841,14 +1846,28 @@ impl SessionManager {
           if (!event.isTrusted || event.defaultPrevented) return;
           if (event.type === 'auxclick' && event.button !== 1) return;
           const anchor = event.composedPath().find(node => node instanceof HTMLAnchorElement && node.hasAttribute('href'));
-          if (!anchor || anchor.hasAttribute('download')) return;
+          if (!anchor) return;
           let url;
           try {{
             url = new URL(anchor.href, location.href);
           }} catch (_) {{
             return;
           }}
+          if (['mailto:', 'tel:', 'sms:'].includes(url.protocol)) {{
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            window.open(url.href, '_blank', 'noopener,noreferrer');
+            return;
+          }}
           if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return;
+          if (anchor.hasAttribute('download')) {{
+            const dlHost = url.hostname.toLowerCase();
+            if (url.protocol === 'https:' && allowed.some(domain => domain === '*' || matches(dlHost, domain))) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            window.open(url.href, '_blank', 'noopener,noreferrer');
+            return;
+          }}
           const host = url.hostname.toLowerCase();
           if (matches(host, 'accounts.google.com')) return;
           const captcha = (host === 'google.com' || host === 'www.google.com') && url.pathname.startsWith('/recaptcha');
@@ -2004,9 +2023,10 @@ impl SessionManager {
           false
         }
         NavigationDecision::Deny => {
-          if Self::is_trusted_storage_or_cdn_host(url)
-            && (Self::has_explicit_download_hint(url) || Self::is_probable_download_url(url))
-          {
+          // Unduhan yang jelas (ekstensi file / hint lampiran / jalur raw)
+          // diteruskan ke handler on_download WebView2 dari host mana pun;
+          // sebelumnya host di luar daftar tepercaya ditolak diam-diam.
+          if Self::is_probable_download_url(url) {
             return true;
           }
           false
@@ -2053,7 +2073,7 @@ impl SessionManager {
           return tauri::webview::NewWindowResponse::Deny;
         }
         NavigationDecision::Deny => {
-          if matches!(url.scheme(), "https" | "http") {
+          if matches!(url.scheme(), "https" | "http" | "mailto" | "tel" | "sms") {
             let _ = open::that_detached(url.as_str());
           }
           return tauri::webview::NewWindowResponse::Deny;

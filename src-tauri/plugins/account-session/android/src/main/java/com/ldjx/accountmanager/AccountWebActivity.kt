@@ -1714,6 +1714,7 @@ class AccountWebActivity : AppCompatActivity() {
                     }
                     val scheme = request.url?.scheme?.lowercase() ?: ""
                     if (scheme !in setOf("http", "https", "about", "blob", "data")) {
+                        openExternalUri(request.url)
                         return true
                     }
                     if (!request.isForMainFrame) {
@@ -2028,6 +2029,7 @@ class AccountWebActivity : AppCompatActivity() {
                 }
                 val scheme = request.url?.scheme?.lowercase() ?: ""
                 if (scheme !in setOf("http", "https", "about", "blob", "data")) {
+                    openExternalUri(request.url)
                     return true
                 }
                 if (!request.isForMainFrame) {
@@ -2557,7 +2559,17 @@ class AccountWebActivity : AppCompatActivity() {
                 mimeType = null,
                 isPopup = isPopup,
                 probeAttachment = probeAttachment,
+                openExternalOnProbeMiss = probeAttachment && request.hasGesture(),
             )
+            return true
+        }
+        if (!allowed && request.hasGesture() &&
+            (uri.scheme.equals("https", ignoreCase = true) || uri.scheme.equals("http", ignoreCase = true))
+        ) {
+            // Tautan eksternal yang diklik pengguna: buka di browser sistem,
+            // jangan ditelan diam-diam oleh allowlist host akun.
+            openExternalUri(uri)
+            if (isPopup) destroyPopupWebView()
             return true
         }
         if (!allowed && isPopup) {
@@ -2575,6 +2587,7 @@ class AccountWebActivity : AppCompatActivity() {
         mimeType: String?,
         isPopup: Boolean,
         probeAttachment: Boolean = false,
+        openExternalOnProbeMiss: Boolean = false,
     ) {
         if (url.isNullOrBlank()) return
         if (currentSpec !== spec || !AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)) {
@@ -2618,6 +2631,7 @@ class AccountWebActivity : AppCompatActivity() {
                     refererUrl = refererUrl,
                     profileCookieManager = profileCookies,
                     probeAttachment = probeAttachment,
+                    openExternalOnProbeMiss = openExternalOnProbeMiss,
                 )
             }
             else -> {
@@ -2660,6 +2674,7 @@ class AccountWebActivity : AppCompatActivity() {
         refererUrl: String?,
         profileCookieManager: android.webkit.CookieManager?,
         probeAttachment: Boolean,
+        openExternalOnProbeMiss: Boolean = false,
     ) {
         if (!probeAttachment) {
             showDownloadStatus(
@@ -2696,15 +2711,17 @@ class AccountWebActivity : AppCompatActivity() {
                         requestMethod = "GET"
                         instanceFollowRedirects = false
                         if (userAgent.isNotEmpty()) setRequestProperty("User-Agent", userAgent)
-                        if (!probeAttachment && isSameSiteOrAllowedHost(initialParsed.host, currentUrl.host, spec.allowedHosts)) {
-                            profileCookieManager?.getCookie(currentUrl.toString())
-                                ?.takeIf { it.isNotEmpty() }
-                                ?.let { setRequestProperty("Cookie", it) }
-                            if (!refererUrl.isNullOrBlank() &&
-                                isSameSiteOrAllowedHost(initialParsed.host, Uri.parse(refererUrl).host, spec.allowedHosts)
-                            ) {
-                                setRequestProperty("Referer", refererUrl)
-                            }
+                        // CookieManager.getCookie hanya mengembalikan cookie yang
+                        // berlaku untuk domain URL ini, jadi aman dikirim ke origin
+                        // yang sama — termasuk saat probe lampiran, yang sebelumnya
+                        // tanpa cookie sehingga unduhan berlogin gagal diam-diam.
+                        profileCookieManager?.getCookie(currentUrl.toString())
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { setRequestProperty("Cookie", it) }
+                        if (!refererUrl.isNullOrBlank() &&
+                            isSameSiteOrAllowedHost(initialParsed.host, Uri.parse(refererUrl).host, spec.allowedHosts)
+                        ) {
+                            setRequestProperty("Referer", refererUrl)
                         }
                     }
                     conn = connection
@@ -2736,6 +2753,16 @@ class AccountWebActivity : AppCompatActivity() {
                     !contentDisp?.substringBefore(';')?.trim().equals("attachment", ignoreCase = true) &&
                     !serverMime?.substringBefore(';')?.trim().equals("application/octet-stream", ignoreCase = true)
                 ) {
+                    // Bukan lampiran: ini tautan eksternal biasa yang diklik
+                    // pengguna, buka di browser sistem alih-alih diam saja.
+                    if (openExternalOnProbeMiss) {
+                        val target = currentUrl.toString()
+                        uiHandler.post {
+                            if (activeSessionGeneration.get() == sessionGen) {
+                                openExternalUri(Uri.parse(target))
+                            }
+                        }
+                    }
                     return@execute
                 }
                 val rawName = parseContentDispositionFilename(contentDisp)
@@ -2763,6 +2790,14 @@ class AccountWebActivity : AppCompatActivity() {
             } catch (t: Throwable) {
                 if (confirmedDownload) {
                     onDownloadFailed(sessionGen, t.message ?: AccountSessionLanguage.text("网络下载失败", "Network download failed"))
+                } else if (openExternalOnProbeMiss) {
+                    // Probe gagal (mis. server menolak permintaan tanpa browser):
+                    // serahkan tautan yang diklik pengguna ke browser sistem.
+                    uiHandler.post {
+                        if (activeSessionGeneration.get() == sessionGen) {
+                            openExternalUri(Uri.parse(rawUrl))
+                        }
+                    }
                 }
             } finally {
                 conn?.disconnect()
@@ -3269,6 +3304,28 @@ class AccountWebActivity : AppCompatActivity() {
     private fun hideDownloadBanner() {
         cancelDownloadBannerTimer()
         downloadBannerRoot.visibility = View.GONE
+    }
+
+    private fun openExternalUri(uri: Uri?) {
+        if (uri == null) return
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        if (scheme in setOf("about", "blob", "data", "javascript", "file", "content")) return
+        val intent = if (scheme == "intent") {
+            runCatching { Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME) }.getOrNull()
+                ?: return
+        } else {
+            Intent(Intent.ACTION_VIEW, uri)
+        }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE)
+        if (runCatching { startActivity(intent) }.isFailure) {
+            showDownloadStatus(
+                text = AccountSessionLanguage.text("无法打开此链接", "Could not open this link"),
+                canOpen = false,
+                showDir = false,
+                isError = true,
+                autoHide = true,
+            )
+        }
     }
 
     private fun openLastDownloadedFile() {

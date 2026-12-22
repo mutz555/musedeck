@@ -208,6 +208,7 @@ internal object AccountSessionLanguage {
         "Failed to write download chunk" to "Gagal menulis potongan data unduhan",
         "Failed to export file" to "Gagal mengekspor file",
         "Download failed" to "Unduhan gagal",
+        "Could not open this link" to "Tidak dapat membuka tautan ini",
         "Local" to "Perangkat ini",
         "User declined remote desktop action" to "Pengguna menolak operasi komputer jarak jauh ini",
         "Confirm Remote Desktop Action" to "Konfirmasi operasi komputer jarak jauh",
