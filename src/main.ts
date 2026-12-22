@@ -4056,7 +4056,7 @@ function buildSidebarQuotaSummary(
       wideText: limitedLabel,
       narrowText: t("已限额"),
       resetText,
-      title: [acc.quotaText ? tBackend(acc.quotaText) : limitedLabel, d?.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+      title: [acc.quotaText ? tBackend(acc.quotaText) : limitedLabel, d?.planSubtext ? formatShortResetText(d.planSubtext) : ""].filter(Boolean).join(" · "),
     };
   }
 
@@ -4085,7 +4085,7 @@ function buildSidebarQuotaSummary(
         wideText,
         narrowText,
         resetText,
-        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? formatShortResetText(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
 
@@ -4097,7 +4097,9 @@ function buildSidebarQuotaSummary(
           : null;
       return {
         tone: "extra",
-        barPct: extraPct ?? 100,
+        // Using extra means the weekly quota is already full, so the strip
+        // must show full instead of following the extra usage percent (0%).
+        barPct: 100,
         wideText: shortExtra,
         narrowText: extraPct !== null ? t("额外 {0}%", extraPct) : t("用额外"),
         resetText: formatCompactSidebarReset(d.extraSubtext ?? d.planSubtext ?? null),
@@ -4105,7 +4107,7 @@ function buildSidebarQuotaSummary(
           [
             d.extraLabel ? tBackend(d.extraLabel) : "",
             d.extraValue ? tBackend(d.extraValue) : "",
-            d.extraSubtext ? tBackend(d.extraSubtext) : "",
+            d.extraSubtext ? formatShortResetText(d.extraSubtext) : "",
           ].filter(Boolean).join(" · ") || shortExtra,
       };
     }
@@ -4123,7 +4125,7 @@ function buildSidebarQuotaSummary(
         wideText,
         narrowText: `${usedPct}%`,
         resetText,
-        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+        title: [acc.quotaText ? tBackend(acc.quotaText) : wideText, d.planSubtext ? formatShortResetText(d.planSubtext) : ""].filter(Boolean).join(" · "),
       };
     }
 
@@ -4138,7 +4140,7 @@ function buildSidebarQuotaSummary(
       wideText: parsedMain,
       narrowText: parsedMain,
       resetText,
-      title: [acc.quotaText ? tBackend(acc.quotaText) : parsedMain, d.planSubtext ? tBackend(d.planSubtext) : ""].filter(Boolean).join(" · "),
+      title: [acc.quotaText ? tBackend(acc.quotaText) : parsedMain, d.planSubtext ? formatShortResetText(d.planSubtext) : ""].filter(Boolean).join(" · "),
     };
   }
 
@@ -8414,12 +8416,66 @@ function compareAccountAvailability(
   return sb.score - sa.score;
 }
 
+const RESET_MONTH_INDEX: Record<string, number> = {
+  jan: 1, januari: 1, january: 1,
+  feb: 2, februari: 2, february: 2,
+  mar: 3, maret: 3, march: 3,
+  apr: 4, april: 4,
+  may: 5, mei: 5,
+  jun: 6, juni: 6, june: 6,
+  jul: 7, juli: 7, july: 7,
+  aug: 8, agu: 8, agustus: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, okt: 10, oktober: 10, october: 10,
+  nov: 11, november: 11,
+  dec: 12, des: 12, desember: 12, december: 12,
+};
+
+function normalizeResetDate(rawDate: string): string | null {
+  const clean = rawDate.trim().replace(/[。.]$/, "");
+  const lang = getLanguage();
+  const monthNames =
+    lang === "en"
+      ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+      : ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const timeMatch = clean.match(/(\d{1,2}[:.]\d{2}(?:\s*[AP]M)?)/i);
+  const timePart = timeMatch ? ` ${timeMatch[1].replace(".", ":")}` : "";
+  const format = (month: number, day: number, year?: string): string => {
+    if (lang === "zh-CN") return `${year ? `${year}年` : ""}${month}月${day}日${timePart}`;
+    if (lang === "en") return `${monthNames[month - 1]} ${day}${year ? `, ${year}` : ""}${timePart}`;
+    return `${day} ${monthNames[month - 1]}${year ? ` ${year}` : ""}${timePart}`;
+  };
+  const zh = clean.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);
+  if (zh) return format(Number(zh[2]), Number(zh[3]), zh[1]);
+  const monthFirst = clean.match(/([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?/);
+  if (monthFirst && RESET_MONTH_INDEX[monthFirst[1].toLowerCase()]) {
+    return format(RESET_MONTH_INDEX[monthFirst[1].toLowerCase()], Number(monthFirst[2]), monthFirst[3]);
+  }
+  const dayFirst = clean.match(/(\d{1,2})\s+([A-Za-z]+)\.?(?:\s+(\d{4}))?/);
+  if (dayFirst && RESET_MONTH_INDEX[dayFirst[2].toLowerCase()]) {
+    return format(RESET_MONTH_INDEX[dayFirst[2].toLowerCase()], Number(dayFirst[1]), dayFirst[3]);
+  }
+  if (/tomorrow|besok|明天/i.test(clean)) {
+    return lang === "en" ? `tomorrow${timePart}` : lang === "zh-CN" ? `明天${timePart}` : `besok${timePart}`;
+  }
+  if (/today|hari ini|今天/i.test(clean)) {
+    return lang === "en" ? `today${timePart}` : lang === "zh-CN" ? `今天${timePart}` : `hari ini${timePart}`;
+  }
+  return null;
+}
+
 function formatShortResetText(raw: string | null): string {
   const clean = (raw ?? "").trim();
   if (!clean) return "";
-  const m = clean.match(/^(?:每周限额将在|周限额重置时间[:：]?|将在)\s*(.+?)\s*$/);
-  if (m && m[1]) {
-    const inner = m[1].trim();
+  // Server reset labels follow each account's own language ("Weekly limit
+  // resets on Dec 23" vs "Batas mingguan diatur ulang pada 26 Des" vs
+  // Mandarin); normalize all of them to the app locale like plan/extra labels.
+  const zh = clean.match(/^(?:每周限额将在|周限额重置时间[:：]?|将在)\s*(.+?)\s*$/);
+  const latin = clean.match(/(?:resets?|diatur ulang|direset|reset)\s+(?:on\s+|pada\s+|tanggal\s+)?(.+)$/i);
+  const inner = (zh?.[1] ?? latin?.[1] ?? "").trim().replace(/\s*重置$/, "");
+  if (inner) {
+    const normalized = normalizeResetDate(inner);
+    if (normalized) return t("{0}重置", normalized);
     const zhReset = inner.endsWith("重置") ? inner : t("{0}重置", inner);
     return tBackend(zhReset);
   }
@@ -8575,8 +8631,8 @@ function renderQuotaDetailPanel(
       ? `<div class="quota-bar-track ${status}"><div class="quota-bar-fill ${status} ${clamped > 0 ? "has-fill" : ""} quota-pct-${clamped}"></div></div>`
       : `<div class="quota-compact-spacer"></div>`;
 
-  const rawReset = tBackend(detail.planSubtext ?? "");
   const shortReset = formatShortResetText(detail.planSubtext ?? null);
+  const rawReset = shortReset;
   const shortExtra = formatShortExtraText(detail, extraDepleted);
   const fullExtraTitle = [
     detail.extraLabel ? tBackend(detail.extraLabel) : "",
@@ -15896,7 +15952,7 @@ function renderNativeDirectStageCard(
     const cueQuotaLabel = acc.quotaDetail
       ? [
           tBackend(acc.quotaDetail.planLabel),
-          tBackend(acc.quotaDetail.planSubtext || acc.quotaDetail.planValue),
+          acc.quotaDetail.planSubtext ? formatShortResetText(acc.quotaDetail.planSubtext) : tBackend(acc.quotaDetail.planValue),
           acc.quotaDetail.extraValue ? t("额外 {0}", tBackend(acc.quotaDetail.extraValue)) : "",
         ]
           .filter(Boolean)
