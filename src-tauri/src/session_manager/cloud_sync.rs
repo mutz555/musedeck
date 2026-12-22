@@ -1714,36 +1714,46 @@ impl SessionManager {
       .await;
     }
 
-    for key in &refreshed_keys {
-      if key.provider_id.is_cue() {
-        let _ = self.refresh_cue_account_status(app, &key.uuid).await;
-      } else if key.provider_id.is_xiaodou()
-        || key.provider_id.is_dot()
-        || key.provider_id.is_gemini()
-        || key.provider_id.is_hark()
-        || key.provider_id.is_muse()
-      {
-        let _ = self
-          .refresh_lightweight_account_status(app, key.clone(), false)
-          .await;
-      }
-    }
+    // Refresh imported account status/quota in the background so the import
+    // command returns immediately; awaiting each account here made the UI
+    // appear hung after a successful QR/LAN sync import.
+    if !refreshed_keys.is_empty() {
+      let mgr_bg = Arc::clone(self);
+      let app_bg = app.clone();
+      let refreshed_bg = refreshed_keys.clone();
+      tauri::async_runtime::spawn(async move {
+        for key in &refreshed_bg {
+          if key.provider_id.is_cue() {
+            let _ = mgr_bg.refresh_cue_account_status(&app_bg, &key.uuid).await;
+          } else if key.provider_id.is_xiaodou()
+            || key.provider_id.is_dot()
+            || key.provider_id.is_gemini()
+            || key.provider_id.is_hark()
+            || key.provider_id.is_muse()
+          {
+            let _ = mgr_bg
+              .refresh_lightweight_account_status(&app_bg, key.clone(), false)
+              .await;
+          }
+        }
 
-    #[cfg(desktop)]
-    for key in &refreshed_keys {
-      let should_reload = {
-        let locked = self.inner.lock().await;
-        locked
-          .active_slot
-          .as_ref()
-          .is_some_and(|s| &s.account_key == key)
-          || locked.warm_pool.contains_key(key)
-      };
-      if should_reload {
-        let _ = self
-          .reload_account(app, key.provider_id.as_str(), &key.uuid)
-          .await;
-      }
+        #[cfg(desktop)]
+        for key in &refreshed_bg {
+          let should_reload = {
+            let locked = mgr_bg.inner.lock().await;
+            locked
+              .active_slot
+              .as_ref()
+              .is_some_and(|s| &s.account_key == key)
+              || locked.warm_pool.contains_key(key)
+          };
+          if should_reload {
+            let _ = mgr_bg
+              .reload_account(&app_bg, key.provider_id.as_str(), &key.uuid)
+              .await;
+          }
+        }
+      });
     }
 
     let final_snap = self.get_snapshot().await;

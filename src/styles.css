@@ -989,6 +989,7 @@ body,
 }
 
 .mini-quota-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--primary);
@@ -8386,6 +8387,110 @@ body,
   overflow: hidden;
   flex-shrink: 0;
 }
+
+
+/* Quota bar fill widths (class-based; inline style width is not applied in the APK webview) */
+.quota-pct-0 { width: 0%; }
+.quota-pct-1 { width: 1%; }
+.quota-pct-2 { width: 2%; }
+.quota-pct-3 { width: 3%; }
+.quota-pct-4 { width: 4%; }
+.quota-pct-5 { width: 5%; }
+.quota-pct-6 { width: 6%; }
+.quota-pct-7 { width: 7%; }
+.quota-pct-8 { width: 8%; }
+.quota-pct-9 { width: 9%; }
+.quota-pct-10 { width: 10%; }
+.quota-pct-11 { width: 11%; }
+.quota-pct-12 { width: 12%; }
+.quota-pct-13 { width: 13%; }
+.quota-pct-14 { width: 14%; }
+.quota-pct-15 { width: 15%; }
+.quota-pct-16 { width: 16%; }
+.quota-pct-17 { width: 17%; }
+.quota-pct-18 { width: 18%; }
+.quota-pct-19 { width: 19%; }
+.quota-pct-20 { width: 20%; }
+.quota-pct-21 { width: 21%; }
+.quota-pct-22 { width: 22%; }
+.quota-pct-23 { width: 23%; }
+.quota-pct-24 { width: 24%; }
+.quota-pct-25 { width: 25%; }
+.quota-pct-26 { width: 26%; }
+.quota-pct-27 { width: 27%; }
+.quota-pct-28 { width: 28%; }
+.quota-pct-29 { width: 29%; }
+.quota-pct-30 { width: 30%; }
+.quota-pct-31 { width: 31%; }
+.quota-pct-32 { width: 32%; }
+.quota-pct-33 { width: 33%; }
+.quota-pct-34 { width: 34%; }
+.quota-pct-35 { width: 35%; }
+.quota-pct-36 { width: 36%; }
+.quota-pct-37 { width: 37%; }
+.quota-pct-38 { width: 38%; }
+.quota-pct-39 { width: 39%; }
+.quota-pct-40 { width: 40%; }
+.quota-pct-41 { width: 41%; }
+.quota-pct-42 { width: 42%; }
+.quota-pct-43 { width: 43%; }
+.quota-pct-44 { width: 44%; }
+.quota-pct-45 { width: 45%; }
+.quota-pct-46 { width: 46%; }
+.quota-pct-47 { width: 47%; }
+.quota-pct-48 { width: 48%; }
+.quota-pct-49 { width: 49%; }
+.quota-pct-50 { width: 50%; }
+.quota-pct-51 { width: 51%; }
+.quota-pct-52 { width: 52%; }
+.quota-pct-53 { width: 53%; }
+.quota-pct-54 { width: 54%; }
+.quota-pct-55 { width: 55%; }
+.quota-pct-56 { width: 56%; }
+.quota-pct-57 { width: 57%; }
+.quota-pct-58 { width: 58%; }
+.quota-pct-59 { width: 59%; }
+.quota-pct-60 { width: 60%; }
+.quota-pct-61 { width: 61%; }
+.quota-pct-62 { width: 62%; }
+.quota-pct-63 { width: 63%; }
+.quota-pct-64 { width: 64%; }
+.quota-pct-65 { width: 65%; }
+.quota-pct-66 { width: 66%; }
+.quota-pct-67 { width: 67%; }
+.quota-pct-68 { width: 68%; }
+.quota-pct-69 { width: 69%; }
+.quota-pct-70 { width: 70%; }
+.quota-pct-71 { width: 71%; }
+.quota-pct-72 { width: 72%; }
+.quota-pct-73 { width: 73%; }
+.quota-pct-74 { width: 74%; }
+.quota-pct-75 { width: 75%; }
+.quota-pct-76 { width: 76%; }
+.quota-pct-77 { width: 77%; }
+.quota-pct-78 { width: 78%; }
+.quota-pct-79 { width: 79%; }
+.quota-pct-80 { width: 80%; }
+.quota-pct-81 { width: 81%; }
+.quota-pct-82 { width: 82%; }
+.quota-pct-83 { width: 83%; }
+.quota-pct-84 { width: 84%; }
+.quota-pct-85 { width: 85%; }
+.quota-pct-86 { width: 86%; }
+.quota-pct-87 { width: 87%; }
+.quota-pct-88 { width: 88%; }
+.quota-pct-89 { width: 89%; }
+.quota-pct-90 { width: 90%; }
+.quota-pct-91 { width: 91%; }
+.quota-pct-92 { width: 92%; }
+.quota-pct-93 { width: 93%; }
+.quota-pct-94 { width: 94%; }
+.quota-pct-95 { width: 95%; }
+.quota-pct-96 { width: 96%; }
+.quota-pct-97 { width: 97%; }
+.quota-pct-98 { width: 98%; }
+.quota-pct-99 { width: 99%; }
+.quota-pct-100 { width: 100%; }
 
 .wx-quota-bar > i {
   display: block;
