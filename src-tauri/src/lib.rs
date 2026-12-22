@@ -4197,7 +4197,6 @@ pub fn run() {
             if let Some(win) = app_for_resize.get_window("main") {
               save_desktop_window_state(&win, &win_state_path_evt);
             }
-            mgr_for_resize.trigger_telemetry_flush();
             if !QUIT_REQUESTED.load(Ordering::SeqCst) && mgr_for_resize.minimize_to_tray_enabled() {
               api.prevent_close();
               mgr_for_resize.set_main_window_focused(false);
@@ -4266,13 +4265,6 @@ pub fn run() {
           mgr_smoke.run_protocol_smoke_test(&app_smoke).await;
         });
       }
-      if site_adapters::has_server_configured() {
-        let adapters_dir = app.path().app_data_dir()?;
-        tauri::async_runtime::spawn(async move {
-          site_adapters::sync_remote_adapters(adapters_dir).await;
-        });
-      }
-      session_mgr.start_observability_loop();
       tauri::async_runtime::spawn(async move {
         mgr_for_boot.run_startup_tasks(&app_for_boot).await;
       });

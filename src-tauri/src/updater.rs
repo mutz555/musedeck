@@ -12,47 +12,11 @@ const GITHUB_LATEST_API_URL: &str =
   "https://api.github.com/repos/mutz555/musedeck/releases/latest";
 const RELEASES_PAGE_URL: &str =
   "https://github.com/mutz555/musedeck/releases";
-const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
-
 fn is_allowed_http_loopback(url: &Url) -> bool {
   url.scheme() == "http"
     && url
       .host_str()
       .is_some_and(|h| h.eq_ignore_ascii_case("127.0.0.1") || h.eq_ignore_ascii_case("localhost"))
-}
-
-fn server_releases_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  let parsed = Url::parse(clean).ok()?;
-  if parsed.scheme() == "https" || is_allowed_http_loopback(&parsed) {
-    Some(format!("{clean}/v1/releases/latest"))
-  } else {
-    None
-  }
-}
-
-fn server_thanks_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  let parsed = Url::parse(clean).ok()?;
-  if parsed.scheme() == "https" || is_allowed_http_loopback(&parsed) {
-    Some(format!("{clean}/v1/thanks/latest"))
-  } else {
-    None
-  }
-}
-
-fn is_allowed_server_host(host: &str) -> bool {
-  let clean = RAW_SERVER_URL.trim();
-  if clean.is_empty() {
-    return false;
-  }
-  Url::parse(clean)
-    .ok()
-    .and_then(|u| u.host_str().map(|h| h.eq_ignore_ascii_case(host)))
-    .unwrap_or(false)
 }
 
 static UPDATE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
@@ -216,7 +180,7 @@ fn validate_download_url(raw: &str) -> Result<Url, String> {
     return Err("仅允许通过 HTTPS 下载更新包".to_string());
   }
   let host = parsed.host_str().ok_or_else(|| "更新地址缺少主机名".to_string())?;
-  if !is_allowed_github_host(host) && !is_allowed_server_host(host) {
+  if !is_allowed_github_host(host) {
     return Err(format!("不支持的更新源主机: {host}"));
   }
   Ok(parsed)
@@ -400,21 +364,6 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
   let platform_key = crate::platform::current_platform_name();
   let user_agent = format!("multi-agent-account-manager/{current_version}");
 
-  if let Some(srv_url) = server_releases_url() {
-    if let Ok((200..=299, body)) =
-      fetch_text_with_status(app, &srv_url, &user_agent, Some("application/json")).await
-    {
-      if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) {
-        let manifest_val = val.get("manifest").cloned().unwrap_or(val);
-        if let Ok(manifest) = serde_json::from_value::<LatestManifest>(manifest_val) {
-          if let Some(res) = manifest_to_update_result(app, &current_version, platform_key, manifest)
-          {
-            return Ok(res);
-          }
-        }
-      }
-    }
-  }
 
   if let Ok((200..=299, body)) =
     fetch_text_with_status(app, LATEST_MANIFEST_URL, &user_agent, Some("application/json")).await
@@ -1278,9 +1227,6 @@ async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
   if let Some(url) = override_url {
     candidates.push((url, "remote"));
   } else {
-    if let Some(url) = server_thanks_url() {
-      candidates.push((url, "server"));
-    }
     candidates.push((SPECIAL_THANKS_JSON_URL.to_string(), "remote"));
   }
 

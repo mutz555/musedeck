@@ -9,13 +9,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, OnceCell};
 use url::Url;
 
-const PRO_PUBLIC_KEY_B64: &str = match option_env!("DIEHAO_PRO_PUBLIC_KEY_B64") {
-  Some(v) => v,
-  None => "",
-};
-
-const SPONSORS_SIGN_PREFIX: &str = "DHSPN1";
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SponsorItem {
@@ -398,15 +391,11 @@ fn is_allowed_server_base(raw: &str) -> Option<String> {
 }
 
 pub fn resolve_welfare_base_url(fallback_url: Option<&str>) -> Option<(String, bool)> {
-  if let Some(official) = crate::self_hosted_sync::official_server_url() {
-    if let Some(clean) = is_allowed_server_base(&official) {
-      return Some((clean, true));
-    }
-  }
-  if let Some(fb) = fallback_url.and_then(is_allowed_server_base) {
-    return Some((fb, false));
-  }
-  None
+  // No official server: welfare/sponsors/lottery only run against the
+  // user's own self-hosted sync server (fallback_url).
+  fallback_url
+    .and_then(is_allowed_server_base)
+    .map(|fb| (fb, false))
 }
 
 fn resolve_same_origin_token<'a>(
@@ -496,38 +485,6 @@ fn filter_active_sponsors(mut payload: SponsorsPayload) -> SponsorsPayload {
   });
   payload.enabled = !payload.items.is_empty();
   payload
-}
-
-fn decode_verifying_key(key_b64: &str) -> Result<VerifyingKey, String> {
-  let clean = key_b64.trim();
-  if clean.is_empty() {
-    return Err("未配置验签公钥".to_string());
-  }
-  let bytes = URL_SAFE_NO_PAD
-    .decode(clean)
-    .or_else(|_| STANDARD.decode(clean))
-    .map_err(|_| "验签公钥编码无效".to_string())?;
-  let arr: [u8; 32] = bytes
-    .try_into()
-    .map_err(|_| "验签公钥长度无效".to_string())?;
-  VerifyingKey::from_bytes(&arr).map_err(|_| "验签公钥格式无效".to_string())
-}
-
-fn verify_sponsors_signature(version: i64, raw_payload: &str, sig_b64: &str) -> Result<(), String> {
-  if version <= 0 || raw_payload.trim().is_empty() || sig_b64.trim().is_empty() {
-    return Err("赞助配置签名缺失".to_string());
-  }
-  let vk = decode_verifying_key(PRO_PUBLIC_KEY_B64)?;
-  let sig_bytes = URL_SAFE_NO_PAD
-    .decode(sig_b64.trim())
-    .map_err(|_| "赞助配置签名编码无效".to_string())?;
-  let sig_arr: [u8; 64] = sig_bytes
-    .try_into()
-    .map_err(|_| "赞助配置签名长度无效".to_string())?;
-  let sig = Signature::from_bytes(&sig_arr);
-  let msg = format!("{SPONSORS_SIGN_PREFIX}.{version}.{raw_payload}");
-  vk.verify_strict(msg.as_bytes(), &sig)
-    .map_err(|_| "赞助配置签名校验失败".to_string())
 }
 
 fn current_platform_tag() -> &'static str {
@@ -728,7 +685,7 @@ pub async fn fetch_sponsors(
   token: Option<&str>,
   force: bool,
 ) -> SponsorsPayload {
-  let Some((base_url, is_official)) = resolve_welfare_base_url(fallback_url) else {
+  let Some((base_url, _is_official)) = resolve_welfare_base_url(fallback_url) else {
     return SponsorsPayload::disabled();
   };
 
@@ -809,18 +766,7 @@ pub async fn fetch_sponsors(
   let raw_payload = body.get("rawPayload").and_then(|v| v.as_str()).unwrap_or("");
   let signature = body.get("signature").and_then(|v| v.as_str()).unwrap_or("");
 
-  let require_sig = is_official && !PRO_PUBLIC_KEY_B64.trim().is_empty();
-  let sponsors_val = if require_sig {
-    if version <= 0 || verify_sponsors_signature(version, raw_payload, signature).is_err() {
-      return SponsorsPayload::disabled();
-    }
-    match serde_json::from_str::<Value>(raw_payload) {
-      Ok(v) => v,
-      Err(_) => return SponsorsPayload::disabled(),
-    }
-  } else {
-    body.get("sponsors").cloned().unwrap_or_else(|| json!({}))
-  };
+  let sponsors_val = body.get("sponsors").cloned().unwrap_or_else(|| json!({}));
 
   let mut payload = sanitize_sponsors(&sponsors_val, version, updated_at_ms);
   let mut inlined_cache: std::collections::HashMap<String, String> =

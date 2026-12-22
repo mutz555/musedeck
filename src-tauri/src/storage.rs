@@ -1699,10 +1699,8 @@ impl CloudAccountSession {
     !self.server_url.trim().is_empty() && !self.access_token.trim().is_empty()
   }
 
-  pub fn to_snapshot(&self, official_url: Option<&str>) -> CloudAccountSnapshot {
+  pub fn to_snapshot(&self) -> CloudAccountSnapshot {
     let logged_in = self.is_logged_in();
-    let is_official = logged_in
-      && official_url.is_some_and(|off| crate::self_hosted_sync::same_server_origin(&self.server_url, off));
     CloudAccountSnapshot {
       logged_in,
       server_url: self.server_url.clone(),
@@ -1721,7 +1719,7 @@ impl CloudAccountSession {
       plan_expires_at_ms: if logged_in { self.plan_expires_at_ms } else { 0 },
       max_devices: if logged_in { self.max_devices } else { 0 },
       logged_in_at_ms: if logged_in { self.logged_in_at_ms } else { 0 },
-      is_official,
+      is_official: false,
     }
   }
 }

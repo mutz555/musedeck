@@ -9,31 +9,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use uuid::Uuid;
 
-const RAW_SERVER_URL: &str = match option_env!("DIEHAO_SERVER_URL") {
-  Some(v) => v,
-  None => "",
-};
-
-const PRO_PUBLIC_KEY_B64: &str = match option_env!("DIEHAO_PRO_PUBLIC_KEY_B64") {
-  Some(v) => v,
-  None => "",
-};
-
-const ADAPTER_SIGN_PREFIX: &str = "DHADP1";
-
-fn server_base_url() -> Option<String> {
-  let clean = RAW_SERVER_URL.trim().trim_end_matches('/');
-  if clean.starts_with("https://") || clean.starts_with("http://") {
-    Some(clean.to_string())
-  } else {
-    None
-  }
-}
-
-pub fn has_server_configured() -> bool {
-  server_base_url().is_some()
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAdapterConfig {
@@ -311,156 +286,6 @@ pub fn override_file_path(app_data_dir: &Path) -> PathBuf {
   app_data_dir.join("site_adapters.json")
 }
 
-pub fn remote_cache_file_path(app_data_dir: &Path) -> PathBuf {
-  app_data_dir.join("site_adapters.remote.json")
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RemoteSiteAdaptersCache {
-  version: i64,
-  raw_payload: String,
-  signature: String,
-  #[serde(default)]
-  updated_at_ms: i64,
-}
-
-fn decode_verifying_key(key_b64: &str) -> Result<VerifyingKey, String> {
-  let clean = key_b64.trim();
-  if clean.is_empty() {
-    return Err("未配置验签公钥".to_string());
-  }
-  let bytes = URL_SAFE_NO_PAD
-    .decode(clean)
-    .or_else(|_| STANDARD.decode(clean))
-    .map_err(|_| "验签公钥编码无效".to_string())?;
-  let arr: [u8; 32] = bytes
-    .try_into()
-    .map_err(|_| "验签公钥长度无效".to_string())?;
-  VerifyingKey::from_bytes(&arr).map_err(|_| "验签公钥格式无效".to_string())
-}
-
-pub fn verify_signed_adapters_with_key(
-  version: i64,
-  raw_payload: &str,
-  sig_b64: &str,
-  key_b64: &str,
-) -> Result<Vec<SiteAdapterConfig>, String> {
-  if version <= 0 || raw_payload.trim().is_empty() || sig_b64.trim().is_empty() {
-    return Err("适配器版本或签名缺失".to_string());
-  }
-  let vk = decode_verifying_key(key_b64)?;
-  let sig_bytes = URL_SAFE_NO_PAD
-    .decode(sig_b64.trim())
-    .map_err(|_| "适配器签名编码无效".to_string())?;
-  let sig_arr: [u8; 64] = sig_bytes
-    .try_into()
-    .map_err(|_| "适配器签名长度无效".to_string())?;
-  let sig = Signature::from_bytes(&sig_arr);
-  let msg = format!("{ADAPTER_SIGN_PREFIX}.{version}.{raw_payload}");
-  vk.verify_strict(msg.as_bytes(), &sig)
-    .map_err(|_| "适配器签名校验失败".to_string())?;
-  parse_overrides_str(raw_payload)
-}
-
-fn load_remote_cached_adapters_with_key(
-  app_data_dir: &Path,
-  key_b64: &str,
-) -> Option<(i64, Vec<SiteAdapterConfig>)> {
-  let raw = fs::read_to_string(remote_cache_file_path(app_data_dir)).ok()?;
-  let cache: RemoteSiteAdaptersCache = serde_json::from_str(&raw).ok()?;
-  let adapters = verify_signed_adapters_with_key(
-    cache.version,
-    &cache.raw_payload,
-    &cache.signature,
-    key_b64,
-  )
-  .ok()?;
-  Some((cache.version, adapters))
-}
-
-fn save_remote_cache_atomic(
-  app_data_dir: &Path,
-  cache: &RemoteSiteAdaptersCache,
-) -> Result<(), String> {
-  fs::create_dir_all(app_data_dir).map_err(|e| format!("创建适配器缓存目录失败: {e}"))?;
-  let path = remote_cache_file_path(app_data_dir);
-  let tmp = app_data_dir.join(format!("site_adapters.remote.{}.tmp", Uuid::new_v4().simple()));
-  let payload =
-    serde_json::to_string_pretty(cache).map_err(|e| format!("序列化适配器缓存失败: {e}"))?;
-  {
-    let mut f = File::create(&tmp).map_err(|e| format!("创建适配器临时缓存失败: {e}"))?;
-    if let Err(e) = f.write_all(payload.as_bytes()) {
-      drop(f);
-      let _ = fs::remove_file(&tmp);
-      return Err(format!("写入适配器临时缓存失败: {e}"));
-    }
-    let _ = f.sync_all();
-  }
-  #[cfg(windows)]
-  if path.exists() {
-    let _ = fs::remove_file(&path);
-  }
-  if let Err(e) = fs::rename(&tmp, &path) {
-    let _ = fs::remove_file(&tmp);
-    return Err(format!("替换适配器缓存失败: {e}"));
-  }
-  Ok(())
-}
-
-pub async fn sync_remote_adapters(app_data_dir: PathBuf) {
-  let Some(base_url) = server_base_url() else {
-    return;
-  };
-  let key_b64 = PRO_PUBLIC_KEY_B64.trim();
-  if key_b64.is_empty() {
-    return;
-  }
-  let Ok(client) = crate::platform::new_reqwest_client_builder()
-    .timeout(Duration::from_secs(10))
-    .build()
-  else {
-    return;
-  };
-
-  let cur_ver = load_remote_cached_adapters_with_key(&app_data_dir, key_b64)
-    .map(|(v, _)| v)
-    .unwrap_or(0);
-  let mut req = client.get(format!("{base_url}/v1/adapters/latest"));
-  if cur_ver > 0 {
-    req = req.header(reqwest::header::IF_NONE_MATCH, format!("\"v{cur_ver}\""));
-  }
-  let Ok(resp) = req.send().await else {
-    return;
-  };
-  if !resp.status().is_success() {
-    return;
-  }
-  let Ok(body) = resp.text().await else {
-    return;
-  };
-  let Ok(val) = serde_json::from_str::<Value>(&body) else {
-    return;
-  };
-  let ver = val.get("version").and_then(|v| v.as_i64()).unwrap_or(0);
-  let updated_at_ms = val.get("updatedAtMs").and_then(|v| v.as_i64()).unwrap_or(0);
-  let raw_payload = val.get("rawPayload").and_then(|v| v.as_str()).unwrap_or("");
-  let signature = val.get("signature").and_then(|v| v.as_str()).unwrap_or("");
-  if ver <= 0 || ver <= cur_ver {
-    return;
-  }
-  if verify_signed_adapters_with_key(ver, raw_payload, signature, key_b64).is_err() {
-    return;
-  }
-  let cache = RemoteSiteAdaptersCache {
-    version: ver,
-    raw_payload: raw_payload.to_string(),
-    signature: signature.to_string(),
-    updated_at_ms,
-  };
-  let _ = save_remote_cache_atomic(&app_data_dir, &cache);
-}
-
 fn parse_overrides_str(raw: &str) -> Result<Vec<SiteAdapterConfig>, String> {
   let trimmed = raw.trim();
   if trimmed.is_empty() {
@@ -506,13 +331,8 @@ fn merge_adapter_layers(
   result
 }
 
-fn load_effective_adapters_with_key(app_data_dir: &Path, key_b64: &str) -> Vec<SiteAdapterConfig> {
+pub fn load_effective_adapters(app_data_dir: &Path) -> Vec<SiteAdapterConfig> {
   let mut result = builtin_site_adapters();
-  if !key_b64.trim().is_empty() {
-    if let Some((_, remote)) = load_remote_cached_adapters_with_key(app_data_dir, key_b64) {
-      result = merge_adapter_layers(result, remote);
-    }
-  }
   let path = override_file_path(app_data_dir);
   if let Ok(raw) = fs::read_to_string(path) {
     if let Ok(local) = parse_overrides_str(&raw) {
@@ -520,10 +340,6 @@ fn load_effective_adapters_with_key(app_data_dir: &Path, key_b64: &str) -> Vec<S
     }
   }
   result
-}
-
-pub fn load_effective_adapters(app_data_dir: &Path) -> Vec<SiteAdapterConfig> {
-  load_effective_adapters_with_key(app_data_dir, PRO_PUBLIC_KEY_B64)
 }
 
 fn host_matches_pattern(host: &str, pattern: &str) -> bool {

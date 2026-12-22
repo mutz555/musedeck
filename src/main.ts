@@ -2578,25 +2578,8 @@ function shouldShowOfficialSyncPanel(state: ManagerSnapshot): boolean {
   return !hasOtherCreds;
 }
 
-async function syncProLicenseStatus(syncFromAccount = false): Promise<ProLicenseStatusSnapshot | null> {
-  try {
-    const cmd = syncFromAccount
-      ? "plugin:pro|sync_pro_license_from_account"
-      : "plugin:pro|get_pro_license_status";
-    const status = await invoke<ProLicenseStatusSnapshot>(cmd);
-    proPluginAvailable = true;
-    proLicenseStatus = status;
-    return status;
-  } catch (err) {
-    const msg = String(err || "");
-    if (syncFromAccount && proPluginAvailable) {
-      return proLicenseStatus;
-    }
-    if (!msg.includes("plugin:pro") && !msg.includes("not found") && !msg.includes("unknown")) {
-      proPluginAvailable = true;
-    }
-    return null;
-  }
+async function syncProLicenseStatus(_syncFromAccount = false): Promise<ProLicenseStatusSnapshot | null> {
+  return null;
 }
 
 function isEffectiveAccountPro(state: ManagerSnapshot): boolean {
@@ -2605,16 +2588,11 @@ function isEffectiveAccountPro(state: ManagerSnapshot): boolean {
     Boolean(acct?.loggedIn) &&
     acct?.plan?.toLowerCase() === "pro" &&
     (!acct.planExpiresAtMs || acct.planExpiresAtMs > Date.now());
-  const licPro = Boolean(proLicenseStatus?.mode === "licensed" && proLicenseStatus?.active);
-  return acctPro || licPro;
+  return acctPro;
 }
 
 function shouldShowProAccountUi(_state: ManagerSnapshot): boolean {
-  return Boolean(
-    proLicenseStatus?.showProUi ||
-      proLicenseStatus?.enforced ||
-      proLicenseStatus?.mode === "locked"
-  );
+  return false;
 }
 
 function formatAccountExpiryLabel(ms: number | null | undefined): string {
@@ -13704,7 +13682,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const aModal = modal;
     const acct = state.cloudAccount;
     const loggedIn = Boolean(acct?.loggedIn);
-    const hasOfficial = Boolean(state.officialServerUrl?.trim());
+    const hasOfficial = false;
     const anyBusy = aModal.busy || aModal.proBusy || aModal.devicesBusy || Boolean(aModal.revokingDeviceId);
 
     if (!loggedIn) {
@@ -19246,7 +19224,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const loggedIn = Boolean(acct?.loggedIn);
     const defaultUrl =
       acct?.serverUrl?.trim() ||
-      snapshot?.officialServerUrl?.trim() ||
       (snapshot?.settings.webdav?.provider === "self_hosted"
         ? snapshot.settings.webdav.url?.trim() || ""
         : "");
@@ -19258,7 +19235,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       confirmPassword: "",
       inviteCode: "",
       serverUrl: defaultUrl,
-      showAdvancedServer: !snapshot?.officialServerUrl?.trim() && Boolean(defaultUrl),
+      showAdvancedServer: Boolean(defaultUrl),
       proCode: "",
       busy: false,
       proBusy: false,
@@ -19341,7 +19318,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       webdavUrlDraft:
         initialCloudMode === "official" && state.cloudAccount?.loggedIn
           ? state.cloudAccount.serverUrl
-          : state.settings.webdav?.url || state.officialServerUrl || "",
+          : state.settings.webdav?.url || "",
       webdavUserDraft:
         initialCloudMode === "official" && state.cloudAccount?.loggedIn
           ? state.cloudAccount.username
@@ -22899,11 +22876,11 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         render();
         return;
       }
-      const hasOfficial = Boolean(snapshot?.officialServerUrl?.trim());
+      const hasOfficial = false;
       const targetUrl =
         !hasOfficial || cur.showAdvancedServer
           ? cur.serverUrl.trim() || null
-          : snapshot?.officialServerUrl?.trim() || null;
+          : null;
 
       const opSeq = ++accountAuthOpSeq;
       cur.busy = true;
@@ -30117,7 +30094,6 @@ function groupModalVisualSignature(s: ManagerSnapshot): string {
 function accountModalVisualSignature(s: ManagerSnapshot): string {
   const acct = s.cloudAccount;
   return JSON.stringify({
-    officialServerUrl: s.officialServerUrl ?? "",
     cloudAccount: acct
       ? [
           acct.loggedIn,

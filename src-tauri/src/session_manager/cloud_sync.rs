@@ -2185,14 +2185,12 @@ impl SessionManager {
     auto_include_proxy: bool,
     auto_include_full_config: Option<bool>,
   ) -> Result<ManagerSnapshot, String> {
-    let official_acct = {
+    let logged_acct = {
       let locked = self.inner.lock().await;
       let acct = &locked.store.cloud_account;
-      let is_official = crate::self_hosted_sync::official_server_url()
-        .is_some_and(|u| crate::self_hosted_sync::same_server_origin(&u, &acct.server_url));
-      (acct.is_logged_in() && is_official).then(|| acct.clone())
+      acct.is_logged_in().then(|| acct.clone())
     };
-    if let Some(ref acct) = official_acct {
+    if let Some(ref acct) = logged_acct {
       if cfg.provider == CloudSyncProvider::SelfHosted
         && (cfg.auth_token.trim().is_empty()
           || cfg.url.trim().is_empty()
@@ -2224,7 +2222,7 @@ impl SessionManager {
       next.auth_token = cfg.auth_token.trim().to_string();
       next.gist_id = cfg.gist_id.trim().to_string();
       next.slot_id = clean_slot;
-      if let Some(ref acct) = official_acct {
+      if let Some(ref acct) = logged_acct {
         if next.provider == CloudSyncProvider::SelfHosted
           && crate::self_hosted_sync::same_server_origin(&next.url, &acct.server_url)
           && !acct.device_id.trim().is_empty()
@@ -4606,7 +4604,6 @@ impl SessionManager {
         .filter(|s| !s.is_empty())
         .map(ToString::to_string);
       let url = explicit
-        .or_else(crate::self_hosted_sync::official_server_url)
         .or_else(|| {
           let u = locked.store.cloud_account.server_url.trim();
           (!u.is_empty()).then(|| u.to_string())
@@ -4726,7 +4723,6 @@ impl SessionManager {
       }
       (synced_cfg, pull)
     };
-    self.trigger_telemetry_flush();
 
     if should_pull {
       self.run_cloud_auto_pull(app, false).await;

@@ -818,7 +818,6 @@ export interface ManagerSnapshot {
   dotOauthAuthorizeUrl?: string | null;
   geminiBrowserWaitingUuid?: string | null;
   officialRelayUrl?: string | null;
-  officialServerUrl?: string | null;
   protocolCaptureEnabled?: boolean;
   customProviders?: CustomProviderRecord[];
   promptTemplates?: PromptTemplate[];

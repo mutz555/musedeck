@@ -175,7 +175,7 @@ const APP_COMMANDS: &[&str] = &[
 ];
 
 fn inject_local_build_env() {
-  const KEYS: &[&str] = &["DIEHAO_SERVER_URL", "DIEHAO_PRO_PUBLIC_KEY_B64", "MAAM_RELAY_URL"];
+  const KEYS: &[&str] = &["MAAM_RELAY_URL"];
   for key in KEYS {
     println!("cargo:rerun-if-env-changed={key}");
   }

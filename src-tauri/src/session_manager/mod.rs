@@ -164,7 +164,6 @@ pub struct ManagerSnapshot {
   #[serde(default)]
   pub gemini_browser_waiting_uuid: Option<String>,
   pub official_relay_url: Option<String>,
-  pub official_server_url: Option<String>,
   #[serde(default)]
   pub protocol_capture_enabled: bool,
   #[serde(default)]
@@ -2577,7 +2576,6 @@ impl SessionManager {
       dot_oauth_authorize_url: locked.dot_oauth_authorize_url.clone(),
       gemini_browser_waiting_uuid: locked.gemini_browser_waiting_uuid.clone(),
       official_relay_url: crate::sync_bundle::official_relay_url(),
-      official_server_url: crate::self_hosted_sync::official_server_url(),
       protocol_capture_enabled: locked.protocol_capture_enabled,
       custom_providers: locked.store.custom_providers.clone(),
       prompt_templates: locked.store.prompt_templates.clone(),
@@ -2591,7 +2589,7 @@ impl SessionManager {
       cloud_account: locked
         .store
         .cloud_account
-        .to_snapshot(crate::self_hosted_sync::official_server_url().as_deref()),
+        .to_snapshot(),
       remote_hosts: if crate::extensions::is_remote_control_sync_allowed(
         &locked.store.settings.webdav.url,
       ) {
@@ -4210,59 +4208,10 @@ impl SessionManager {
     }
   }
 
-  pub fn start_observability_loop(self: &Arc<Self>) {
-    let mgr = Arc::clone(self);
-    tauri::async_runtime::spawn(async move {
-      tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-      loop {
-        mgr.flush_telemetry_tick().await;
-        tokio::time::sleep(std::time::Duration::from_secs(120)).await;
-      }
-    });
-  }
 
-  pub fn trigger_telemetry_flush(self: &Arc<Self>) {
-    if !crate::observability::is_telemetry_enabled() {
-      return;
-    }
-    let mgr = Arc::clone(self);
-    tauri::async_runtime::spawn(async move {
-      mgr.flush_telemetry_tick().await;
-    });
-  }
 
-  async fn flush_telemetry_tick(&self) {
-    if !crate::observability::is_telemetry_enabled() {
-      return;
-    }
-    let Some(official_url) = crate::self_hosted_sync::official_server_url() else {
-      return;
-    };
-    let (token_opt, is_pro, locale) = {
-      let locked = self.inner.lock().await;
-      let acct = &locked.store.cloud_account;
-      let is_official = acct.is_logged_in()
-        && crate::self_hosted_sync::same_server_origin(&official_url, &acct.server_url);
-      let tok = is_official.then(|| acct.access_token.clone());
-      let pro = is_official
-        && acct.plan.eq_ignore_ascii_case("pro")
-        && (acct.plan_expires_at_ms == 0 || acct.plan_expires_at_ms > now_ms());
-      let loc = self.ui_language_str();
-      (tok, pro, loc)
-    };
-    let _ = crate::observability::flush_telemetry_once(
-      &official_url,
-      token_opt.as_deref(),
-      is_pro,
-      locale,
-    )
-    .await;
-  }
 
-  async fn build_diagnostic_meta_and_auth(
-    &self,
-  ) -> (serde_json::Value, Option<String>, Option<String>, PathBuf) {
-    let official_url = crate::self_hosted_sync::official_server_url();
+  async fn build_diagnostic_meta_and_auth(&self) -> (serde_json::Value, PathBuf) {
     let locked = self.inner.lock().await;
     let mut provider_counts: HashMap<String, usize> = HashMap::new();
     let mut auth_count = 0usize;
@@ -4275,12 +4224,7 @@ impl SessionManager {
       }
     }
     let acct = &locked.store.cloud_account;
-    let is_official = acct.is_logged_in()
-      && official_url
-        .as_deref()
-        .is_some_and(|u| crate::self_hosted_sync::same_server_origin(u, &acct.server_url));
-    let official_token = is_official.then(|| acct.access_token.clone());
-    let is_pro = is_official
+    let is_pro = acct.is_logged_in()
       && acct.plan.eq_ignore_ascii_case("pro")
       && (acct.plan_expires_at_ms == 0 || acct.plan_expires_at_ms > now_ms());
 
@@ -4298,21 +4242,20 @@ impl SessionManager {
       "enableProtocolTransport": locked.store.settings.enable_protocol_transport,
       "autoApprove": locked.store.settings.auto_approve,
       "preventSleep": locked.store.settings.prevent_sleep,
-      "officialAccountLoggedIn": is_official,
       "isPro": is_pro,
       "cloudSyncProvider": format!("{:?}", locked.store.settings.webdav.provider),
       "autoSyncEnabled": locked.store.settings.webdav.auto_sync_enabled,
       "telemetryEnabled": locked.store.settings.telemetry_enabled,
     });
-    (meta, official_url, official_token, locked.app_data_dir.clone())
+    (meta, locked.app_data_dir.clone())
   }
 
   pub async fn build_diagnostic_preview(&self) -> crate::observability::DiagnosticPreview {
-    let (meta, official_url, _, _) = self.build_diagnostic_meta_and_auth().await;
+    let (meta, _) = self.build_diagnostic_meta_and_auth().await;
     let (logs_preview, log_lines) = crate::observability::read_sanitized_logs(128 * 1024);
     let byte_size = logs_preview.len();
     crate::observability::DiagnosticPreview {
-      report_server_configured: official_url.is_some(),
+      report_server_configured: false,
       platform: crate::observability::normalized_platform_name().to_string(),
       app_version: env!("CARGO_PKG_VERSION").to_string(),
       os_info: crate::observability::os_info_label(),
@@ -4323,12 +4266,20 @@ impl SessionManager {
     }
   }
 
+  pub async fn submit_diagnostic_report(
+    &self,
+    _app: &AppHandle,
+    _summary: Option<String>,
+  ) -> Result<crate::observability::DiagnosticSubmitResult, String> {
+    Err("当前版本未配置官方日志接收服务，请改用「导出本地日志」发给开发者".to_string())
+  }
+
   pub async fn export_diagnostic_bundle(
     &self,
     app: &AppHandle,
     summary: Option<String>,
   ) -> Result<crate::observability::DiagnosticSubmitResult, String> {
-    let (meta, _, _, app_data_dir) = self.build_diagnostic_meta_and_auth().await;
+    let (meta, app_data_dir) = self.build_diagnostic_meta_and_auth().await;
     let clean_summary = crate::observability::sanitize_diagnostic_text(
       summary.as_deref().unwrap_or("").trim(),
     );
@@ -4371,36 +4322,6 @@ impl SessionManager {
     })
   }
 
-  pub async fn submit_diagnostic_report(
-    &self,
-    _app: &AppHandle,
-    summary: Option<String>,
-  ) -> Result<crate::observability::DiagnosticSubmitResult, String> {
-    let (meta, official_url, official_token, _) = self.build_diagnostic_meta_and_auth().await;
-    let Some(base_url) = official_url else {
-      return Err("当前安装包未配置官方日志接收服务，请改用「导出本地日志」发给开发者".to_string());
-    };
-    let clean_summary = summary.as_deref().unwrap_or("").trim();
-    let (logs, log_lines) = crate::observability::read_sanitized_logs(256 * 1024);
-    let byte_size = logs.len();
-    let report_id = crate::observability::submit_diagnostic_report_to_server(
-      &base_url,
-      official_token.as_deref(),
-      clean_summary,
-      &meta,
-      &logs,
-    )
-    .await?;
-    crate::observability::record_feature("diag.submit");
-    Ok(crate::observability::DiagnosticSubmitResult {
-      report_id: Some(report_id.clone()),
-      uploaded: true,
-      saved_local_path: None,
-      log_lines,
-      byte_size,
-      message: format!("脱敏日志已上报，工单号：{report_id}"),
-    })
-  }
 }
 
 #[cfg(desktop)]
