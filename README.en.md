@@ -71,5 +71,5 @@ Android + Windows release builds run automatically in GitHub Actions via `.githu
 ## License &amp; Credits
 
 - [Apache-2.0](LICENSE) licensed.
-- Built from the open-source `multi-agent-account-manager` v0.9.11 codebase (Apache-2.0).
+- Based on [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager) v0.9.11 (Apache-2.0).
 - Thanks to the authors of the open-source projects that made this work possible.

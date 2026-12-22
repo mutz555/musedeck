@@ -71,5 +71,5 @@ Build rilis Android + Windows dijalankan otomatis oleh GitHub Actions melalui `.
 ## Lisensi &amp; Kredit
 
 - Lisensi [Apache-2.0](LICENSE).
-- Dikembangkan dari kode sumber komunitas `multi-agent-account-manager` v0.9.11 (Apache-2.0).
+- Berdasarkan [ldjx7/multi-agent-account-manager](https://github.com/ldjx7/multi-agent-account-manager) v0.9.11 (Apache-2.0).
 - Terima kasih kepada para penulis proyek sumber terbuka yang menjadi dasar dan referensi.
