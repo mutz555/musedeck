@@ -100,8 +100,6 @@ jobs:
         if: steps.pro_overlay.outputs.enabled == 'true'
         run: node .pro-overlay/scripts/build-social-bridge.mjs --targets ${{ matrix.targets }} --out-dir src-tauri/binaries
       - env:
-          DIEHAO_SERVER_URL: ${{ secrets.DIEHAO_SERVER_URL }}
-          DIEHAO_PRO_PUBLIC_KEY_B64: ${{ secrets.DIEHAO_PRO_PUBLIC_KEY_B64 }}
           MAAM_RELAY_URL: ${{ secrets.MAAM_RELAY_URL }}
         run: npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci
       - uses: actions/upload-artifact@v7
@@ -242,8 +240,6 @@ jobs:
       - name: Build test APK
         if: env.APK_VARIANT == 'debug'
         env:
-          DIEHAO_SERVER_URL: ${{ secrets.DIEHAO_SERVER_URL }}
-          DIEHAO_PRO_PUBLIC_KEY_B64: ${{ secrets.DIEHAO_PRO_PUBLIC_KEY_B64 }}
           MAAM_RELAY_URL: ${{ secrets.MAAM_RELAY_URL }}
         run: |
           ok=0
@@ -264,8 +260,6 @@ jobs:
       - name: Build release APK
         if: env.APK_VARIANT == 'release'
         env:
-          DIEHAO_SERVER_URL: ${{ secrets.DIEHAO_SERVER_URL }}
-          DIEHAO_PRO_PUBLIC_KEY_B64: ${{ secrets.DIEHAO_PRO_PUBLIC_KEY_B64 }}
           MAAM_RELAY_URL: ${{ secrets.MAAM_RELAY_URL }}
         run: |
           ok=0
