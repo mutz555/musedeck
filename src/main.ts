@@ -8458,7 +8458,14 @@ function formatShortExtraText(
         .trim()
     : "";
   const remMatch = rawNote.match(/^剩余\s*(.+)$/);
-  const notePart = remMatch ? t("余 {0}", remMatch[1].trim()) : tBackend(rawNote);
+  // Server extra labels follow each account's own language ("9.9B tokens
+  // left" vs "sisa 1 M"); normalize to the app locale with the amount only.
+  const amountMatch = rawNote.match(/([\d][\d.,]*\s*[KMBT]?)/i);
+  const notePart = remMatch
+    ? t("余 {0}", remMatch[1].trim())
+    : amountMatch && /token|sisa|remaining|left/i.test(rawNote)
+      ? t("余 {0}", amountMatch[1].replace(/\s+/g, ""))
+      : tBackend(rawNote);
   if (pctPart && notePart) {
     return `${prefix} ${pctPart} · ${notePart}`;
   }
@@ -8591,7 +8598,7 @@ function renderQuotaDetailPanel(
 
   return `
     <div class="quota-compact-main">
-      <span class="quota-plan-label ${status}">${escapeHtml(tBackend(detail.planLabel))}</span>
+      <span class="quota-plan-label ${status}">${escapeHtml(/free plan|paket gratis/i.test(detail.planLabel) ? t("免费版") : tBackend(detail.planLabel))}</span>
       ${barHtml}
       <span class="quota-val ${status}">${escapeHtml(shortVal)}</span>
     </div>
