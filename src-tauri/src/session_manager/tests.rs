@@ -99,6 +99,44 @@
       classify_top_level_url(&muse, &google_oauth, false),
       NavigationDecision::ExternalGoogleOAuth
     );
+    // Login Muse dengan Google: redirect bukan jalur konektor, scope
+    // identitas saja -> tetap browser sistem.
+    let google_login = Url::parse(
+      "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=https%3A%2F%2Fmuse.ai%2Fauth%2Fcallback&scope=openid%20email%20profile",
+    )
+    .unwrap();
+    assert_eq!(
+      classify_top_level_url(&muse, &google_login, false),
+      NavigationDecision::ExternalGoogleOAuth
+    );
+    // OAuth konektor Google Drive: redirect kembali ke muse.ai jalur
+    // konektor + scope Drive -> tetap di dalam sesi akun aktif.
+    let drive_connector = Url::parse(
+      "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=https%3A%2F%2Fmuse.ai%2Fconnectors%2Fconnect%2Fgoogle-drive%2Fcallback&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive",
+    )
+    .unwrap();
+    assert_eq!(
+      classify_top_level_url(&muse, &drive_connector, false),
+      NavigationDecision::AllowHttps
+    );
+    // Scope Workspace saja (jalur callback generik di muse.ai) juga di dalam.
+    let gmail_connector = Url::parse(
+      "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=https%3A%2F%2Fwww.muse.ai%2Fcallback&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.readonly",
+    )
+    .unwrap();
+    assert_eq!(
+      classify_top_level_url(&muse, &gmail_connector, false),
+      NavigationDecision::AllowHttps
+    );
+    // Redirect ke host asing tidak boleh ikut masuk, walau scope Drive.
+    let foreign_redirect = Url::parse(
+      "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=https%3A%2F%2Fevil.example%2Fconnectors%2Fcallback&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive",
+    )
+    .unwrap();
+    assert_eq!(
+      classify_top_level_url(&muse, &foreign_redirect, false),
+      NavigationDecision::ExternalGoogleOAuth
+    );
     let http_url = Url::parse("http://muse.ai/").unwrap();
     assert_eq!(
       classify_top_level_url(&muse, &http_url, false),

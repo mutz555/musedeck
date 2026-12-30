@@ -1166,6 +1166,11 @@ pub struct SessionManager {
   self_hosted_rt: Arc<crate::self_hosted_sync::SelfHostedRealtimeRuntime>,
   group_stop_versions: std::sync::Mutex<HashMap<String, u64>>,
   in_flight_protocol_muse: std::sync::Mutex<HashMap<AccountKey, usize>>,
+  /// Host yang sengaja dimasukkan user lewat address bar, per view instance.
+  /// Izinnya sempit: hanya host itu pada view itu, tidak membuka allowlist
+  /// permanen untuk link dari halaman.
+  #[cfg(desktop)]
+  user_entered_hosts: std::sync::Mutex<HashMap<u64, HashSet<String>>>,
   pub(crate) inner: Mutex<InnerState>,
 }
 
@@ -1344,6 +1349,8 @@ impl SessionManager {
       self_hosted_rt,
       group_stop_versions: std::sync::Mutex::new(HashMap::new()),
       in_flight_protocol_muse: std::sync::Mutex::new(HashMap::new()),
+      #[cfg(desktop)]
+      user_entered_hosts: std::sync::Mutex::new(HashMap::new()),
       inner: Mutex::new(InnerState {
         storage: loaded.storage,
         app_data_dir,
@@ -1407,6 +1414,29 @@ impl SessionManager {
         last_direct_stream_push_ms: HashMap::new(),
       }),
     }
+  }
+
+  #[cfg(desktop)]
+  pub(super) fn allow_user_entered_host(&self, view_instance_id: u64, host: &str) {
+    if let Ok(mut guard) = self.user_entered_hosts.lock() {
+      guard
+        .entry(view_instance_id)
+        .or_default()
+        .insert(host.to_ascii_lowercase());
+    }
+  }
+
+  #[cfg(desktop)]
+  pub(super) fn is_user_entered_host(&self, view_instance_id: u64, host: &str) -> bool {
+    self
+      .user_entered_hosts
+      .lock()
+      .map(|guard| {
+        guard
+          .get(&view_instance_id)
+          .is_some_and(|hosts| hosts.contains(&host.to_ascii_lowercase()))
+      })
+      .unwrap_or(false)
   }
 
   pub(super) fn group_stop_version(&self, group_id: &str) -> u64 {

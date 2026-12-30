@@ -506,6 +506,63 @@ fn is_embedded_widget_url(url: &Url, host: &str) -> bool {
     && url.path().starts_with("/recaptcha")
 }
 
+/// Google OAuth yang tujuannya menghubungkan konektor (mis. Google Drive)
+/// ke akun provider yang sedang login, bukan login ke provider itu sendiri.
+/// Syaratnya ketat: redirect_uri harus kembali ke origin callback provider
+/// (untuk Muse: muse.ai) pada jalur konektor, atau scope-nya scope
+/// Google Workspace (drive/gmail/calendar/dst.) dengan redirect ke provider.
+/// Login Muse dengan Google tidak memenuhi syarat ini dan tetap eksternal.
+fn is_google_connector_oauth_url(spec: &ProviderSpec, url: &Url) -> bool {
+  let mut redirect_uri: Option<String> = None;
+  let mut scope = String::new();
+  for (key, value) in url.query_pairs() {
+    match key.as_ref() {
+      "redirect_uri" => redirect_uri = Some(value.into_owned()),
+      "scope" => scope = value.into_owned(),
+      _ => {}
+    }
+  }
+  let Some(redirect_uri) = redirect_uri else {
+    return false;
+  };
+  let Ok(redirect) = Url::parse(&redirect_uri) else {
+    return false;
+  };
+  if redirect.scheme() != "https" {
+    return false;
+  }
+  let Some(redirect_host) = redirect.host_str() else {
+    return false;
+  };
+  let redirect_is_provider_callback = spec.info.callback_origins.iter().any(|origin| {
+    Url::parse(origin)
+      .ok()
+      .and_then(|parsed| parsed.host_str().map(|host| host.to_ascii_lowercase()))
+      .is_some_and(|host| host_matches(redirect_host, &host))
+  });
+  if !redirect_is_provider_callback {
+    return false;
+  }
+  let redirect_path = redirect.path().to_ascii_lowercase();
+  let connector_path =
+    redirect_path.contains("connector") || redirect_path.contains("/connect");
+  let scope_lower = scope.to_ascii_lowercase();
+  let workspace_scope = [
+    "auth/drive",
+    "auth/gmail",
+    "auth/calendar",
+    "auth/documents",
+    "auth/spreadsheets",
+    "auth/presentations",
+    "auth/contacts",
+    "auth/tasks",
+    "auth/youtube",
+  ]
+  .iter()
+  .any(|needle| scope_lower.contains(needle));
+  connector_path || workspace_scope
+}
+
 pub fn classify_top_level_url(spec: &ProviderSpec, url: &Url, allow_blank: bool) -> NavigationDecision {
   let raw = url.as_str();
   if raw == "about:srcdoc"
@@ -524,6 +581,12 @@ pub fn classify_top_level_url(spec: &ProviderSpec, url: &Url, allow_blank: bool)
     return NavigationDecision::Deny;
   };
   if host_matches(host, "accounts.google.com") {
+    // OAuth konektor tetap di dalam WebView/popup bersesi akun aktif supaya
+    // callback-nya mengenali akun Muse yang benar; login Google biasa
+    // tetap dilempar ke browser sistem.
+    if is_google_connector_oauth_url(spec, url) {
+      return NavigationDecision::AllowHttps;
+    }
     return NavigationDecision::ExternalGoogleOAuth;
   }
   if spec

@@ -2873,6 +2873,85 @@ impl SessionManager {
     }
   }
 
+  /// Address bar desktop: navigasikan WebView akun yang sedang aktif ke URL
+  /// yang sengaja dimasukkan user (mis. link jaringan/invite Muse), tetap di
+  /// dalam sesi login akun itu. Hanya https; host di luar allowlist provider
+  /// diizinkan sempit untuk view tersebut saja.
+  pub async fn navigate_account_to_url(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    raw_provider: &str,
+    raw_uuid: &str,
+    raw_url: &str,
+  ) -> Result<ManagerSnapshot, String> {
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let key = AccountKey {
+      provider_id: provider_id.clone(),
+      uuid: uuid.clone(),
+    };
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+      return Err("链接为空或过长".to_string());
+    }
+    let url = Url::parse(trimmed).map_err(|_| "链接格式无效，请粘贴完整的 https 链接".to_string())?;
+    if url.scheme() != "https" || url.host_str().is_none() {
+      return Err("仅支持 https 链接".to_string());
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+      return Err("链接不能包含账号密码".to_string());
+    }
+    let host = url.host_str().unwrap_or_default().to_string();
+
+    #[cfg(desktop)]
+    {
+      let (view_instance_id, webview_label) = {
+        let locked = self.inner.lock().await;
+        let Some(acc) = locked
+          .store
+          .accounts
+          .iter()
+          .find(|a| a.provider_id == provider_id && a.uuid == uuid)
+        else {
+          return Err("未找到对应的账号记录".to_string());
+        };
+        if Self::uses_native_direct_stage(acc) {
+          return Err("当前账号使用协议模式，没有可导航的网页".to_string());
+        }
+        let Some(slot) = locked
+          .active_slot
+          .as_ref()
+          .filter(|slot| slot.account_key == key)
+        else {
+          return Err("该账号不是当前打开的页面".to_string());
+        };
+        let view_instance_id = slot.view_instance_id;
+        let Some(entry) = locked
+          .warm_pool
+          .get(&key)
+          .filter(|entry| entry.view_instance_id == view_instance_id)
+        else {
+          return Err("账号页面尚未就绪，请稍后再试".to_string());
+        };
+        (view_instance_id, entry.webview_label.clone())
+      };
+      self.allow_user_entered_host(view_instance_id, &host);
+      let webview = app
+        .get_webview(&webview_label)
+        .ok_or_else(|| "账号页面尚未就绪，请稍后再试".to_string())?;
+      webview
+        .navigate(url)
+        .map_err(|err| format!("打开链接失败: {err}"))?;
+      return Ok(self.get_snapshot().await);
+    }
+
+    #[cfg(not(desktop))]
+    {
+      let _ = (self, app, key, host, url);
+      Err("地址栏仅支持桌面端".to_string())
+    }
+  }
+
   pub async fn clear_account_data(
     self: &Arc<Self>,
     app: &AppHandle,

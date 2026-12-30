@@ -90,6 +90,15 @@ export function tHtml(source: string, ...values: MessageValue[]): string {
 const CJK_RE = /[\u4e00-\u9fff]/;
 
 const BACKEND_EXACT_EN: Readonly<Record<string, string>> = {
+  "仅账号管理页可以使用地址栏": "Only the account manager page can use the address bar",
+  "链接为空或过长": "The link is empty or too long",
+  "链接格式无效，请粘贴完整的 https 链接": "Invalid link. Paste a complete https link.",
+  "仅支持 https 链接": "Only https links are supported",
+  "链接不能包含账号密码": "The link must not contain a username or password",
+  "当前账号使用协议模式，没有可导航的网页": "This account uses protocol mode; there is no web page to navigate",
+  "该账号不是当前打开的页面": "That account is not the page currently open",
+  "账号页面尚未就绪，请稍后再试": "The account page is not ready yet. Try again shortly.",
+  "地址栏仅支持桌面端": "The address bar is desktop-only",
   "每日上限": "Daily limit",
   "每月上限": "Monthly limit",
   "周限额": "Weekly limit",
@@ -421,6 +430,15 @@ const BACKEND_EXACT_EN: Readonly<Record<string, string>> = {
 };
 
 const BACKEND_EXACT_ID: Readonly<Record<string, string>> = {
+  "仅账号管理页可以使用地址栏": "Hanya halaman manajemen akun yang dapat memakai address bar",
+  "链接为空或过长": "Link kosong atau terlalu panjang",
+  "链接格式无效，请粘贴完整的 https 链接": "Link tidak valid. Tempel link https yang lengkap.",
+  "仅支持 https 链接": "Hanya link https yang didukung",
+  "链接不能包含账号密码": "Link tidak boleh berisi username atau kata sandi",
+  "当前账号使用协议模式，没有可导航的网页": "Akun ini memakai mode protokol; tidak ada halaman web untuk dinavigasi",
+  "该账号不是当前打开的页面": "Akun itu bukan halaman yang sedang terbuka",
+  "账号页面尚未就绪，请稍后再试": "Halaman akun belum siap. Coba lagi sebentar lagi.",
+  "地址栏仅支持桌面端": "Address bar hanya untuk desktop",
   "每日上限": "Batas harian",
   "每月上限": "Batas bulanan",
   "周限额": "Batas mingguan",
@@ -740,6 +758,7 @@ const BACKEND_EXACT_ID: Readonly<Record<string, string>> = {
 };
 
 const BACKEND_PATTERN_RULES_ID: ReadonlyArray<readonly [RegExp, (...args: string[]) => string]> = [
+  [/^打开链接失败[:：]\s*(.+)$/, (_, e) => `Gagal membuka link: ${e}`],
   [/^(.+?)\s*·\s*每日$/, (_, p) => `${tBackend(p)} · Harian`],
   [/^(.+?)\s*·\s*每月$/, (_, p) => `${tBackend(p)} · Bulanan`],
   [/^(?:已使用|已用)\s*(\d+(?:\.\d+)?)%$/, (_, pct) => `Terpakai ${pct}%`],
@@ -862,6 +881,7 @@ const BACKEND_PATTERN_RULES_ID: ReadonlyArray<readonly [RegExp, (...args: string
 ];
 
 const BACKEND_PATTERN_RULES: ReadonlyArray<readonly [RegExp, (...args: string[]) => string]> = [
+  [/^打开链接失败[:：]\s*(.+)$/, (_, e) => `Failed to open link: ${e}`],
   [/^(.+?)\s*·\s*每日$/, (_, p) => `${tBackend(p)} · Daily`],
   [/^(.+?)\s*·\s*每月$/, (_, p) => `${tBackend(p)} · Monthly`],
   [/^(?:已使用|已用)\s*(\d+(?:\.\d+)?)%$/, (_, pct) => `Used ${pct}%`],

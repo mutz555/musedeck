@@ -56,6 +56,7 @@ const APP_COMMANDS: &[&str] = &[
   "reorder_providers",
   "reorder_group_chats",
   "reload_account",
+  "navigate_account_to_url",
   "clear_account_data",
   "reveal_downloaded_file",
   "pick_download_directory",

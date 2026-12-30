@@ -1616,6 +1616,23 @@ async fn reload_account(
 }
 
 #[tauri::command]
+async fn navigate_account_to_url(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  webview: tauri::Webview,
+  provider_id: String,
+  uuid: String,
+  url: String,
+) -> Result<ManagerSnapshot, String> {
+  if webview.label() != "manager" {
+    return Err("仅账号管理页可以使用地址栏".to_string());
+  }
+  mgr
+    .navigate_account_to_url(&app, &provider_id, &uuid, &url)
+    .await
+}
+
+#[tauri::command]
 async fn clear_account_data(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -4329,6 +4346,7 @@ pub fn run() {
       reorder_providers,
       reorder_group_chats,
       reload_account,
+      navigate_account_to_url,
       clear_account_data,
       reveal_downloaded_file,
       pick_download_directory,

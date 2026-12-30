@@ -2657,6 +2657,7 @@ const DESKTOP_SPLIT_WIDTH_KEY = "maam_desktop_split_width_v1";
 const DESKTOP_SPLIT_SOCIAL_LIST_KEY = "maam_desktop_split_social_list_v1";
 const DESKTOP_SOCIAL_SWITCH_MODE_KEY = "maam_desktop_social_switch_mode_v1";
 const DESKTOP_SOCIAL_ENABLED_KEY = "maam_desktop_social_enabled_v1";
+const DESKTOP_ADDRESS_BAR_KEY = "maam_desktop_address_bar_v1";
 const SYNC_INCLUDE_PROXY_KEY = "maam_sync_include_proxy";
 const SYNC_INCLUDE_FULL_CONFIG_KEY = "maam_sync_include_full_config_v1";
 const DESKTOP_RAIL_DEFAULT_W = 60;
@@ -3002,7 +3003,11 @@ function syncDesktopLeftPaneWidthToBackend(immediate = false): void {
       document.body.scrollTop = 0;
     }
     const rawWidth = stageRect ? stageRect.left + 1 : getDesktopLeftPaneWidth();
-    const headerBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 130;
+    const addressBarEl = stageEl?.querySelector<HTMLElement>(".wx-address-bar") ?? null;
+    const headerBottom = Math.max(
+      headerEl ? headerEl.getBoundingClientRect().bottom : 130,
+      addressBarEl ? addressBarEl.getBoundingClientRect().bottom : 0
+    );
     const rawTop = stageRect ? Math.max(headerBottom, stageRect.top + 1) : headerBottom;
     const rawRightInset = stageRect && vw > 0 ? vw - stageRect.right + 1 : 15;
     const rawBottomInset = stageRect && vh > 0 ? vh - stageRect.bottom + 1 : 15;
@@ -3180,6 +3185,24 @@ let desktopTab: DesktopTab = "chats";
 let desktopSearchQuery = "";
 let desktopQuickMenuOpen = false;
 let desktopDrawerOpen = false;
+let desktopAddressBarEnabled = (() => {
+  try {
+    return localStorage.getItem(DESKTOP_ADDRESS_BAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+})();
+let desktopAddressBarDraft = "";
+let desktopAddressBarError = "";
+function setDesktopAddressBarEnabled(enabled: boolean): void {
+  desktopAddressBarEnabled = enabled;
+  try {
+    localStorage.setItem(DESKTOP_ADDRESS_BAR_KEY, enabled ? "1" : "0");
+  } catch {}
+  lastSyncedDesktopLayoutKey = "";
+  rerenderPreservingScroll();
+  syncDesktopLeftPaneWidthToBackend(true);
+}
 type DesktopSplitViewMode = "both" | "left" | "right";
 let desktopSplitViewMode: DesktopSplitViewMode = (() => {
   try {
@@ -6044,6 +6067,12 @@ function renderDesktopQuickMenu(state: ManagerSnapshot): string {
         <span class="wx-plus-icon">${ICON_CONTACTS}</span>
         <span>${tHtml("管理 API / CLI 成员")}</span>
       </button>
+      <div class="wx-plus-divider"></div>
+      <button class="wx-plus-item" data-desktop-quick-action="address-bar" type="button" aria-pressed="${desktopAddressBarEnabled ? "true" : "false"}">
+        <span class="wx-plus-icon">${ICON_PROXY_STATUS}</span>
+        <span class="wx-plus-item-label">${tHtml("地址栏")}</span>
+        <span class="wx-plus-toggle ${desktopAddressBarEnabled ? "is-on" : ""}">${desktopAddressBarEnabled ? tHtml("已开启") : tHtml("已关闭")}</span>
+      </button>
     </div>
   `;
 }
@@ -7355,6 +7384,15 @@ function renderDesktopStageArea(
             ${winControls}
           </div>
         </header>
+        ${
+          desktopAddressBarEnabled
+            ? `<div class="wx-address-bar">
+            <input id="desktop-address-bar-input" class="wx-address-bar-input" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="${tHtml("粘贴 Muse 链接，在当前账号中打开")}" value="${escapeHtml(desktopAddressBarDraft || prov.homepageUrl || prov.entryUrl || "")}" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-address-uuid="${escapeHtml(activeAcc.uuid)}" aria-label="${tHtml("地址栏")}" />
+            <button id="desktop-address-bar-go" class="wx-address-bar-go" type="button" data-provider-id="${escapeHtml(activeAcc.providerId)}" data-address-uuid="${escapeHtml(activeAcc.uuid)}">${tHtml("打开")}</button>
+            ${desktopAddressBarError ? `<span class="wx-address-bar-error">${escapeHtml(desktopAddressBarError)}</span>` : ""}
+          </div>`
+            : ""
+        }
         <div class="wx-stage-split">
           <div class="wx-webview-mount-hole"></div>
           ${drawerOpen ? renderDesktopDetailDrawer(state, provider, false) : ""}
@@ -18402,6 +18440,7 @@ function render(): void {
     "mobile-messages-search",
     "mobile-contact-search",
     "desktop-search-input",
+    "desktop-address-bar-input",
     "fp-split-list-search",
     "custom-site-name",
     "custom-site-short",
@@ -20070,6 +20109,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         await openProxyPoolModal();
       } else if (action === "sync") {
         await openSyncModal();
+      } else if (action === "address-bar") {
+        setDesktopAddressBarEnabled(!desktopAddressBarEnabled);
       }
     });
   });
@@ -20285,6 +20326,54 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelector("#desktop-drawer-toggle-btn")?.addEventListener("click", () => {
     void setDesktopDrawerOpen(!desktopDrawerOpen);
+  });
+
+  const addressBarInput = document.querySelector<HTMLInputElement>("#desktop-address-bar-input");
+  const submitAddressBar = async () => {
+    if (!addressBarInput) return;
+    const raw = addressBarInput.value.trim();
+    desktopAddressBarDraft = raw;
+    const targetPid = resolveElementProviderId(addressBarInput, provider.id);
+    const uuid = addressBarInput.dataset.addressUuid;
+    if (!uuid) return;
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      desktopAddressBarError = t("链接格式无效，请粘贴完整的 https 链接");
+      rerenderPreservingScroll();
+      return;
+    }
+    if (parsed.protocol !== "https:" || !parsed.hostname) {
+      desktopAddressBarError = t("仅支持 https 链接");
+      rerenderPreservingScroll();
+      return;
+    }
+    desktopAddressBarError = "";
+    try {
+      snapshot = await invoke<ManagerSnapshot>("navigate_account_to_url", {
+        providerId: targetPid,
+        uuid,
+        url: parsed.href,
+      });
+      rerenderPreservingScroll();
+    } catch (err) {
+      desktopAddressBarError = tBackend(String(err));
+      rerenderPreservingScroll();
+    }
+  };
+  addressBarInput?.addEventListener("input", () => {
+    desktopAddressBarDraft = addressBarInput.value;
+    if (desktopAddressBarError) desktopAddressBarError = "";
+  });
+  addressBarInput?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      void submitAddressBar();
+    }
+  });
+  document.querySelector("#desktop-address-bar-go")?.addEventListener("click", () => {
+    void submitAddressBar();
   });
 
   document.querySelector("#desktop-drawer-close-btn")?.addEventListener("click", () => {

@@ -1825,6 +1825,12 @@ impl SessionManager {
     let app_for_popup = app.clone();
     let spec_for_popup = provider_spec.clone();
     let key_for_popup = key.clone();
+    // Popup autentikasi/konektor harus memakai sesi akun yang sama persis
+    // dengan WebView utama akun ini (profile + proxy), bukan profile default
+    // aplikasi dan bukan profile akun lain.
+    let profile_dir_for_popup = profile_dir.to_path_buf();
+    let parsed_uuid_for_popup = parsed_uuid;
+    let proxy_url_for_popup = proxy_url.cloned();
     let popup_counter = Arc::new(AtomicU64::new(1));
 
     let alive_load = Arc::clone(&alive_flag);
@@ -2006,6 +2012,13 @@ impl SessionManager {
         });
         return false;
       }
+      if url.scheme() == "https"
+        && url
+          .host_str()
+          .is_some_and(|host| mgr_for_nav.is_user_entered_host(view_instance_id, host))
+      {
+        return true;
+      }
       let can_blank = allow_blank_nav.load(Ordering::SeqCst);
       match classify_top_level_url(&spec_for_nav, url, can_blank) {
         NavigationDecision::AllowBlank => true,
@@ -2133,9 +2146,35 @@ impl SessionManager {
         popup_builder
       };
       #[cfg(target_os = "macos")]
-      let popup_builder = popup_builder.user_agent(
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-      );
+      let popup_builder = popup_builder
+        .data_store_identifier(*parsed_uuid_for_popup.as_bytes())
+        .user_agent(
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+        );
+      #[cfg(not(target_os = "macos"))]
+      let popup_builder = {
+        let _ = parsed_uuid_for_popup;
+        popup_builder.data_directory(profile_dir_for_popup.clone())
+      };
+      #[cfg(target_os = "macos")]
+      let _ = &profile_dir_for_popup;
+      #[cfg(not(any(windows, target_os = "macos")))]
+      let _ = &proxy_url_for_popup;
+      #[cfg(windows)]
+      let popup_builder = match proxy_url_for_popup.as_ref() {
+        Some(proxy) => {
+          let Ok(effective) = crate::proxy_bridge::resolve_local_http_proxy(proxy) else {
+            return tauri::webview::NewWindowResponse::Deny;
+          };
+          if effective.port().is_some() {
+            popup_builder.proxy_url(effective)
+          } else {
+            popup_builder
+              .additional_browser_args(&platform::windows_proxy_browser_args(&effective))
+          }
+        }
+        None => popup_builder,
+      };
       let popup_builder = popup_builder
       .title(&popup_title)
       .on_download(move |_wv, event| {
@@ -2200,6 +2239,13 @@ impl SessionManager {
           });
           return false;
         }
+        if nav_url.scheme() == "https"
+          && nav_url
+            .host_str()
+            .is_some_and(|host| mgr_popup_nav.is_user_entered_host(view_instance_id, host))
+        {
+          return true;
+        }
         match classify_top_level_url(&spec_popup_nav, nav_url, true) {
           NavigationDecision::AllowBlank => true,
           NavigationDecision::AllowHttps => {
@@ -2247,6 +2293,14 @@ impl SessionManager {
         Ok(popup_window) => {
           #[cfg(target_os = "macos")]
           platform::attach_macos_popup_navigation_delegate(&popup_window);
+          #[cfg(target_os = "macos")]
+          if let Some(proxy) = proxy_url_for_popup.clone() {
+            if let Some(pw) = app_for_popup.get_webview(&popup_label) {
+              tauri::async_runtime::spawn(async move {
+                let _ = platform::configure_desktop_proxy(&pw, Some(proxy)).await;
+              });
+            }
+          }
           let mgr_slot = Arc::clone(&mgr_for_popup);
           let app_slot = app_for_popup.clone();
           let key_slot = key_for_popup.clone();

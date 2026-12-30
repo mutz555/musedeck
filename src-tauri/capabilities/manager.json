@@ -64,6 +64,7 @@
     "allow-reorder-providers",
     "allow-reorder-group-chats",
     "allow-reload-account",
+    "allow-navigate-account-to-url",
     "allow-clear-account-data",
     "allow-reveal-downloaded-file",
     "allow-pick-download-directory",
