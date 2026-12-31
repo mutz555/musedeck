@@ -3658,6 +3658,7 @@ impl SessionManager {
       auto_alias: account.auto_alias,
       entry_url: target_entry_url,
       allowed_hosts: spec.allowed_hosts,
+      callback_origins: spec.info.callback_origins.clone(),
       proxy_url: resolved_mobile_proxy,
       timezone: account.timezone.clone(),
       timezone_init_script,

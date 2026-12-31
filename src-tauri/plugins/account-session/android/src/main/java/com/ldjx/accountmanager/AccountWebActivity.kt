@@ -1,5 +1,7 @@
 package com.ldjx.accountmanager
 
+import com.ldjx.accountmanager.session.R
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
@@ -17,12 +19,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.text.InputType
 import android.text.TextUtils
 import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.DownloadListener
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
@@ -38,10 +43,13 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +86,10 @@ class AccountWebActivity : AppCompatActivity() {
     private lateinit var headerTitleView: TextView
     private lateinit var backBtn: Button
     private lateinit var refreshBtn: Button
+    private lateinit var addressBarBtn: ImageButton
+    private lateinit var addressBarRow: LinearLayout
+    private lateinit var addressBarInput: EditText
+    private lateinit var addressBarGoBtn: ImageButton
     private lateinit var closePopupBtn: Button
     private lateinit var mainWebContainer: FrameLayout
     private lateinit var loadingView: ProgressBar
@@ -100,6 +112,12 @@ class AccountWebActivity : AppCompatActivity() {
     private var popupInputEnabled: Boolean = false
     private var closingFromManager: Boolean = false
     private var capturedIdentityHint: String? = null
+    // Address bar Android: host yang sengaja diketik user lewat address bar,
+    // izinnya sempit per sesi view ini saja (bukan allowlist permanen).
+    private var addressBarEnabled: Boolean = false
+    private var addressBarIconTint: Int = Color.WHITE
+    private val addressBarActiveTint: Int = Color.parseColor("#60A5FA")
+    private val userEnteredHosts = HashSet<String>()
     private var pendingFilePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermissionRequest: PermissionRequest? = null
     private var pendingWebPermissionAllowedResources: Array<String>? = null
@@ -1401,9 +1419,74 @@ class AccountWebActivity : AppCompatActivity() {
             }
         }
 
+        addressBarIconTint = btnTextColor
+        addressBarBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.maam_ic_link)
+            setColorFilter(addressBarIconTint)
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "URL"
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { setAddressBarEnabled(!addressBarEnabled) }
+        }
+
         topBar.addView(backBtn)
         topBar.addView(headerTitleView)
+        topBar.addView(addressBarBtn)
         topBar.addView(refreshBtn)
+
+        addressBarRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(topBarBg)
+            setPadding(dp(10), dp(6), dp(12), dp(6))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val inputBg = Color.parseColor(if (dark) "#1E293B" else "#FFFFFF")
+        val inputStroke = Color.parseColor(if (dark) "#334155" else "#CBD5E1")
+        addressBarInput = EditText(this).apply {
+            textSize = 13f
+            setTextColor(titleColor)
+            setHintTextColor(Color.parseColor(if (dark) "#94A3B8" else "#6B7280"))
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
+            maxLines = 1
+            background = GradientDrawable().apply {
+                setColor(inputBg)
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), inputStroke)
+            }
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO) {
+                    submitAddressBar()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        addressBarGoBtn = ImageButton(this).apply {
+            setImageResource(R.drawable.maam_ic_arrow_forward)
+            setColorFilter(addressBarIconTint)
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = AccountSessionLanguage.text("打开", "Open")
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { submitAddressBar() }
+        }
+        addressBarRow.addView(addressBarInput)
+        addressBarRow.addView(addressBarGoBtn)
 
         val contentFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -1431,6 +1514,7 @@ class AccountWebActivity : AppCompatActivity() {
         contentFrame.addView(loadingView)
         contentFrame.addView(mainWebContainer)
         column.addView(topBar)
+        column.addView(addressBarRow)
         column.addView(contentFrame)
 
         popupOverlayRoot = LinearLayout(this).apply {
@@ -1593,6 +1677,12 @@ class AccountWebActivity : AppCompatActivity() {
                 dp(6),
             )
             contentFrame.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
+            addressBarRow.setPadding(
+                dp(10) + sysBars.left,
+                dp(6),
+                dp(12) + sysBars.right,
+                dp(6),
+            )
             popupWebContainer.setPadding(sysBars.left, 0, sysBars.right, bottomInset)
             val lp = downloadBannerRoot.layoutParams as FrameLayout.LayoutParams
             lp.setMargins(sysBars.left + dp(10), 0, sysBars.right + dp(10), bottomInset + dp(10))
@@ -1634,6 +1724,10 @@ class AccountWebActivity : AppCompatActivity() {
         currentSpec = spec
         activeSessionGeneration.incrementAndGet()
         mainInputEnabled = false
+        userEnteredHosts.clear()
+        addressBarInput.setText("")
+        addressBarEnabled = false
+        applyAddressBarState()
         backBtn.text = AccountSessionLanguage.text("← 账号", "← Accounts")
         refreshBtn.text = AccountSessionLanguage.text("刷新", "Refresh")
         closePopupBtn.text = AccountSessionLanguage.text("关闭认证", "Close")
@@ -1732,9 +1826,7 @@ class AccountWebActivity : AppCompatActivity() {
                         LegacyCookieVault.activeUuid(applicationContext) == spec.uuid
                     }
                     val uri = Uri.parse(url)
-                    if (!boundOk ||
-                        !AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)
-                    ) {
+                    if (!boundOk || !isNavigationHostAllowed(spec, uri)) {
                         AccountSessionCoordinator.emitSessionFailed(
                             spec.switchSeq,
                             spec.viewInstanceId,
@@ -1986,6 +2078,78 @@ class AccountWebActivity : AppCompatActivity() {
         view === mainWebView && currentSpec === spec &&
             AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)
 
+    private fun applyAddressBarState() {
+        addressBarBtn.setColorFilter(if (addressBarEnabled) addressBarActiveTint else addressBarIconTint)
+        addressBarInput.hint = AccountSessionLanguage.text(
+            "粘贴 Muse 链接，在当前账号中打开",
+            "Paste a Muse link to open in this account",
+        )
+        addressBarRow.visibility = if (addressBarEnabled) View.VISIBLE else View.GONE
+    }
+
+    private fun setAddressBarEnabled(enabled: Boolean) {
+        addressBarEnabled = enabled
+        if (enabled && addressBarInput.text.isNullOrBlank()) {
+            val current = mainWebView?.url?.takeIf { it.isNotBlank() } ?: currentSpec?.entryUrl.orEmpty()
+            addressBarInput.setText(current)
+            addressBarInput.setSelection(addressBarInput.text?.length ?: 0)
+        }
+        applyAddressBarState()
+        if (enabled) {
+            addressBarInput.requestFocus()
+        } else {
+            addressBarInput.clearFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(addressBarInput.windowToken, 0)
+        }
+    }
+
+    private fun isUserEnteredHostAllowed(uri: Uri?): Boolean {
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        return userEnteredHosts.contains(host)
+    }
+
+    private fun isNavigationHostAllowed(spec: AndroidAccountSessionSpec, uri: Uri): Boolean =
+        AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts) ||
+            AccountSessionCoordinator.isGoogleConnectorOAuthUrl(spec, uri) ||
+            isUserEnteredHostAllowed(uri)
+
+    private fun showAddressBarError(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun submitAddressBar() {
+        val spec = currentSpec ?: return
+        val raw = addressBarInput.text?.toString()?.trim().orEmpty()
+        if (raw.isEmpty() || raw.length > 2048) {
+            showAddressBarError(
+                AccountSessionLanguage.text("链接为空或过长", "Link is empty or too long"),
+            )
+            return
+        }
+        val uri = runCatching { Uri.parse(raw) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+            showAddressBarError(
+                AccountSessionLanguage.text("仅支持 https 链接", "Only https links are supported"),
+            )
+            return
+        }
+        if (!uri.userInfo.isNullOrBlank()) {
+            showAddressBarError(
+                AccountSessionLanguage.text("链接不能包含账号密码", "Link must not contain a username or password"),
+            )
+            return
+        }
+        if (!AccountSessionCoordinator.isCurrent(spec.switchSeq, spec.viewInstanceId)) return
+        val host = uri.host?.lowercase() ?: return
+        userEnteredHosts.add(host)
+        if (popupWebView != null) destroyPopupWebView()
+        addressBarInput.setText(raw)
+        mainWebView?.loadUrl(raw)
+        setAddressBarEnabled(false)
+    }
+
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun createBoundAuthPopup(
         spec: AndroidAccountSessionSpec,
@@ -2063,9 +2227,7 @@ class AccountWebActivity : AppCompatActivity() {
                     LegacyCookieVault.activeUuid(applicationContext) == spec.uuid
                 }
                 val uri = Uri.parse(url)
-                if (!boundOk ||
-                    !AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)
-                ) {
+                if (!boundOk || !isNavigationHostAllowed(spec, uri)) {
                     destroyPopupWebView()
                     return
                 }
@@ -2530,7 +2692,8 @@ class AccountWebActivity : AppCompatActivity() {
             }
             return true
         }
-        if (AccountSessionCoordinator.isGoogleOAuthHost(uri) && !spec.allowedHosts.any { it == "*" }) {
+        val googleConnectorOAuth = AccountSessionCoordinator.isGoogleConnectorOAuthUrl(spec, uri)
+        if (AccountSessionCoordinator.isGoogleOAuthHost(uri) && !spec.allowedHosts.any { it == "*" } && !googleConnectorOAuth) {
             if (isPopup) destroyPopupWebView()
             AccountSessionCoordinator.emitExternalAuthUnavailable(
                 spec.switchSeq,
@@ -2543,7 +2706,9 @@ class AccountWebActivity : AppCompatActivity() {
             )
             return true
         }
-        val allowed = AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts)
+        val allowed = AccountSessionCoordinator.hostMatchesAllowed(uri, spec.allowedHosts) ||
+            googleConnectorOAuth ||
+            isUserEnteredHostAllowed(uri)
         val downloadHint = shouldInterceptUrlAsDownload(uri, checkExtension = request.isRedirect || !allowed || isPopup)
         val sourceUrl = if (isPopup && popupOverlayRoot.visibility != View.VISIBLE) mainWebView?.url else view.url
         val probeAttachment = !allowed && !downloadHint && uri.scheme.equals("https", ignoreCase = true) &&

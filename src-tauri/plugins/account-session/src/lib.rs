@@ -24,6 +24,8 @@ pub struct OpenMobileAccountPayload {
   pub auto_alias: bool,
   pub entry_url: String,
   pub allowed_hosts: Vec<String>,
+  #[serde(default)]
+  pub callback_origins: Vec<String>,
   pub proxy_url: Option<String>,
   pub timezone: Option<String>,
   pub timezone_init_script: Option<String>,

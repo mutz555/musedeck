@@ -15,6 +15,7 @@ data class AndroidAccountSessionSpec(
     val autoAlias: Boolean,
     val entryUrl: String,
     val allowedHosts: List<String>,
+    val callbackOrigins: List<String> = emptyList(),
     val timezone: String? = null,
     val timezoneInitScript: String? = null,
     val proxyUrl: String? = null,
@@ -235,6 +236,70 @@ object AccountSessionCoordinator {
         if (uri == null) return false
         val host = uri.host?.lowercase() ?: return false
         return host == "accounts.google.com" || host.endsWith(".accounts.google.com")
+    }
+
+    private fun isProviderCallbackHost(spec: AndroidAccountSessionSpec, host: String): Boolean =
+        spec.callbackOrigins.any { origin ->
+            val originHost = runCatching { Uri.parse(origin).host?.lowercase() }.getOrNull()
+            originHost != null && (host == originHost || host.endsWith(".$originHost"))
+        }
+
+    private fun isProviderConnectorCallbackUrl(spec: AndroidAccountSessionSpec, uri: Uri): Boolean {
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (!isProviderCallbackHost(spec, host)) return false
+        val path = uri.path?.lowercase().orEmpty()
+        return path.contains("connector") || path.contains("/connect")
+    }
+
+    private fun isGoogleConnectorOAuthQuery(spec: AndroidAccountSessionSpec, uri: Uri): Boolean {
+        val redirectRaw = uri.getQueryParameter("redirect_uri")?.trim().orEmpty()
+        if (redirectRaw.isEmpty()) return false
+        val redirect = runCatching { Uri.parse(redirectRaw) }.getOrNull() ?: return false
+        if (!redirect.scheme.equals("https", ignoreCase = true)) return false
+        val redirectHost = redirect.host?.lowercase() ?: return false
+        if (!isProviderCallbackHost(spec, redirectHost)) return false
+        val redirectPath = redirect.path?.lowercase().orEmpty()
+        val connectorPath = redirectPath.contains("connector") || redirectPath.contains("/connect")
+        val scopeLower = uri.getQueryParameter("scope")?.lowercase().orEmpty()
+        val workspaceScope = listOf(
+            "auth/drive",
+            "auth/gmail",
+            "auth/calendar",
+            "auth/documents",
+            "auth/spreadsheets",
+            "auth/presentations",
+            "auth/contacts",
+            "auth/tasks",
+            "auth/youtube",
+        ).any { scopeLower.contains(it) }
+        return connectorPath || workspaceScope
+    }
+
+    /**
+     * Google OAuth yang tujuannya menghubungkan konektor (mis. Google Drive) ke
+     * akun provider yang sedang login, bukan login ke provider itu sendiri.
+     * Aturannya sama dengan desktop (`is_google_connector_oauth_url` di
+     * providers.rs): redirect_uri harus kembali ke origin callback provider
+     * pada jalur konektor, atau scope Google Workspace dengan redirect ke
+     * provider. Login Muse dengan Google tetap ditolak/dilempar keluar.
+     * Tambahan khusus Android: Google sering membungkus URL OAuth asli di
+     * parameter `continue` setelah redirect, jadi itu ikut diperiksa.
+     */
+    fun isGoogleConnectorOAuthUrl(spec: AndroidAccountSessionSpec, uri: Uri?): Boolean {
+        if (uri == null) return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!isGoogleOAuthHost(uri)) return false
+        if (isGoogleConnectorOAuthQuery(spec, uri)) return true
+        val cont = uri.getQueryParameter("continue")?.trim().orEmpty()
+        if (cont.isNotEmpty()) {
+            val nested = runCatching { Uri.parse(cont) }.getOrNull()
+            if (nested != null) {
+                if (isGoogleOAuthHost(nested) && isGoogleConnectorOAuthQuery(spec, nested)) return true
+                if (isProviderConnectorCallbackUrl(spec, nested)) return true
+            }
+        }
+        return false
     }
 
     fun emitPageCommitVisible(spec: AndroidAccountSessionSpec, url: String) {

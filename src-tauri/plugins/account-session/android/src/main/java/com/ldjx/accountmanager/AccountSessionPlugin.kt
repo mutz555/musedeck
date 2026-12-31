@@ -186,6 +186,10 @@ internal object AccountSessionLanguage {
         "Refresh" to "Segarkan",
         "Close" to "Tutup",
         "Open" to "Buka",
+        "Paste a Muse link to open in this account" to "Tempel tautan Muse untuk dibuka di akun ini",
+        "Link is empty or too long" to "Tautan kosong atau terlalu panjang",
+        "Only https links are supported" to "Hanya tautan https yang didukung",
+        "Link must not contain a username or password" to "Tautan tidak boleh berisi nama pengguna atau kata sandi",
         "Downloads" to "Folder unduhan",
         "Verifying session…" to "Memverifikasi sesi...",
         "Android WebView profile verification failed" to "Verifikasi profil Android WebView gagal",
@@ -254,6 +258,7 @@ class OpenSessionArgs {
     var autoAlias: Boolean = false
     var entryUrl: String = ""
     var allowedHosts: Array<String> = emptyArray()
+    var callbackOrigins: Array<String> = emptyArray()
     var proxyUrl: String? = null
     var timezone: String? = null
     var timezoneInitScript: String? = null
@@ -516,6 +521,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                         autoAlias = args.autoAlias,
                         entryUrl = args.entryUrl,
                         allowedHosts = args.allowedHosts.toList(),
+                        callbackOrigins = args.callbackOrigins.toList(),
                         timezone = args.timezone,
                         timezoneInitScript = args.timezoneInitScript,
                         proxyUrl = args.proxyUrl,
