@@ -31,3 +31,10 @@ src-tauri/src/extensions_local/
 src-tauri/capabilities/extensions-local.json
 src-tauri/tauri.desktop.pro.conf.json
 src/extensions/local/
+
+# Handoff lokal agen (tidak ikut commit)
+HANDOFF.local.md
+
+# Hasil build lokal & memori agen
+artifacts/
+.workbuddy-ai/
